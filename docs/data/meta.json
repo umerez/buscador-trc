@@ -1,6 +1,6 @@
 {
- "actualizado": "2026-11-29T02:42:10+00:00",
- "total": 31714,
+ "actualizado": "2026-11-30T02:41:01+00:00",
+ "total": 31717,
  "tribunales": [
   {
    "id": "tacrc",
@@ -72,7 +72,7 @@
    "idioma": "es",
    "desde": 2012,
    "documento": "Resolución",
-   "total": 2256,
+   "total": 2259,
    "anios": {
     "2012": 31,
     "2013": 75,
@@ -88,7 +88,7 @@
     "2023": 173,
     "2024": 184,
     "2025": 258,
-    "2026": 246
+    "2026": 249
    },
    "fichero": "data/cyl.json"
   },
