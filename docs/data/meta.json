@@ -1,6 +1,6 @@
 {
- "actualizado": "2026-12-11T02:41:24+00:00",
- "total": 31778,
+ "actualizado": "2026-12-12T02:41:41+00:00",
+ "total": 31780,
  "tribunales": [
   {
    "id": "tacrc",
@@ -154,7 +154,7 @@
    "idioma": "es",
    "desde": 2013,
    "documento": "Acuerdo",
-   "total": 1123,
+   "total": 1125,
    "anios": {
     "2013": 26,
     "2014": 32,
@@ -169,7 +169,7 @@
     "2023": 92,
     "2024": 70,
     "2025": 103,
-    "2026": 118
+    "2026": 120
    },
    "fichero": "data/navarra.json"
   },

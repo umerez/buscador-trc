@@ -8,8 +8,8 @@
   },
   "error": null,
   "total": 6025,
-  "segundos": 443.2,
-  "fecha": "2026-12-11T02:37:33+00:00",
+  "segundos": 431.3,
+  "fecha": "2026-12-12T02:37:21+00:00",
   "avisos": 1,
   "avisos_detalle": [
    "madrid 2026: 6 día(s) con menos resoluciones que su contador tras repetir la lectura: 2026-01-15 (9/10), 2026-01-29 (8/9), 2026-04-23 (11/13), 2026-04-30 (10/11), 2026-09-03 (27/28), 2026-09-17 (17/18)"
@@ -24,8 +24,8 @@
   },
   "error": null,
   "total": 2259,
-  "segundos": 18.3,
-  "fecha": "2026-12-11T02:37:52+00:00"
+  "segundos": 18.4,
+  "fecha": "2026-12-12T02:37:40+00:00"
  },
  "andalucia": {
   "ok": true,
@@ -36,8 +36,8 @@
   },
   "error": null,
   "total": 6961,
-  "segundos": 29.0,
-  "fecha": "2026-12-11T02:38:21+00:00"
+  "segundos": 51.3,
+  "fecha": "2026-12-12T02:38:31+00:00"
  },
  "galicia": {
   "ok": true,
@@ -48,20 +48,20 @@
   },
   "error": null,
   "total": 2003,
-  "segundos": 0.8,
-  "fecha": "2026-12-11T02:38:21+00:00"
+  "segundos": 1.0,
+  "fecha": "2026-12-12T02:38:32+00:00"
  },
  "navarra": {
   "ok": true,
   "anios": {
    "2026": {
-    "registros": 118
+    "registros": 120
    }
   },
   "error": null,
-  "total": 1123,
-  "segundos": 9.8,
-  "fecha": "2026-12-11T02:38:31+00:00"
+  "total": 1125,
+  "segundos": 4.5,
+  "fecha": "2026-12-12T02:38:36+00:00"
  },
  "cataluna": {
   "ok": true,
@@ -72,8 +72,8 @@
   },
   "error": null,
   "total": 3738,
-  "segundos": 144.9,
-  "fecha": "2026-12-11T02:40:56+00:00",
+  "segundos": 163.1,
+  "fecha": "2026-12-12T02:41:19+00:00",
   "avisos": 1,
   "avisos_detalle": [
    "2026: el contador dice 504 y se han obtenido 491 registros únicos (números de resolución ausentes: [])"
@@ -88,8 +88,8 @@
   },
   "error": null,
   "total": 1992,
-  "segundos": 19.8,
-  "fecha": "2026-12-11T02:41:16+00:00"
+  "segundos": 17.4,
+  "fecha": "2026-12-12T02:41:37+00:00"
  },
  "oarc": {
   "ok": true,
@@ -100,8 +100,8 @@
   },
   "error": null,
   "total": 2709,
-  "segundos": 5.6,
-  "fecha": "2026-12-11T02:41:22+00:00"
+  "segundos": 1.8,
+  "fecha": "2026-12-12T02:41:39+00:00"
  },
  "canarias": {
   "ok": true,
@@ -113,7 +113,7 @@
   "error": null,
   "total": 2570,
   "segundos": 2.6,
-  "fecha": "2026-12-11T02:41:24+00:00"
+  "fecha": "2026-12-12T02:41:41+00:00"
  },
  "tacrc": {
   "ok": true,
@@ -124,7 +124,7 @@
   },
   "error": null,
   "total": 2398,
-  "segundos": 3.6,
-  "fecha": "2026-12-11T02:30:10+00:00"
+  "segundos": 3.4,
+  "fecha": "2026-12-12T02:30:10+00:00"
  }
 }
