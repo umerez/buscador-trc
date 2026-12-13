@@ -8,24 +8,28 @@
   },
   "error": null,
   "total": 6025,
-  "segundos": 431.3,
-  "fecha": "2026-12-12T02:37:21+00:00",
+  "segundos": 448.3,
+  "fecha": "2026-12-13T02:37:37+00:00",
   "avisos": 1,
   "avisos_detalle": [
    "madrid 2026: 6 día(s) con menos resoluciones que su contador tras repetir la lectura: 2026-01-15 (9/10), 2026-01-29 (8/9), 2026-04-23 (11/13), 2026-04-30 (10/11), 2026-09-03 (27/28), 2026-09-17 (17/18)"
   ]
  },
  "cyl": {
-  "ok": true,
+  "ok": false,
   "anios": {
    "2026": {
-    "registros": 249
+    "error": "Sin respuesta de https://www.cccyl.es/es/tribunal-administrativo-recursos-contractuales-castilla-leo/resoluciones/resoluciones-ano-2026: 503 en https://www.cccyl.es/es/tribunal-administrativo-recursos-contractuales-castilla-leo/resoluciones/resoluciones-ano-2026"
    }
   },
-  "error": null,
+  "error": "2026: Sin respuesta de https://www.cccyl.es/es/tribunal-administrativo-recursos-contractuales-castilla-leo/resoluciones/resoluciones-ano-2026: 503 en https://www.cccyl.es/es/tribunal-administrativo-recursos-contractuales-castilla-leo/resoluciones/resoluciones-ano-2026",
   "total": 2259,
-  "segundos": 18.4,
-  "fecha": "2026-12-12T02:37:40+00:00"
+  "segundos": 13.1,
+  "fecha": "2026-12-13T02:37:50+00:00",
+  "avisos": 1,
+  "avisos_detalle": [
+   "cyl 2026: Sin respuesta de https://www.cccyl.es/es/tribunal-administrativo-recursos-contractuales-castilla-leo/resoluciones/resoluciones-ano-2026: 503 en https://www.cccyl.es/es/tribunal-administrativo-recursos-contractu"
+  ]
  },
  "andalucia": {
   "ok": true,
@@ -36,8 +40,8 @@
   },
   "error": null,
   "total": 6961,
-  "segundos": 51.3,
-  "fecha": "2026-12-12T02:38:31+00:00"
+  "segundos": 38.9,
+  "fecha": "2026-12-13T02:38:29+00:00"
  },
  "galicia": {
   "ok": true,
@@ -48,8 +52,8 @@
   },
   "error": null,
   "total": 2003,
-  "segundos": 1.0,
-  "fecha": "2026-12-12T02:38:32+00:00"
+  "segundos": 0.9,
+  "fecha": "2026-12-13T02:38:30+00:00"
  },
  "navarra": {
   "ok": true,
@@ -60,8 +64,8 @@
   },
   "error": null,
   "total": 1125,
-  "segundos": 4.5,
-  "fecha": "2026-12-12T02:38:36+00:00"
+  "segundos": 8.4,
+  "fecha": "2026-12-13T02:38:39+00:00"
  },
  "cataluna": {
   "ok": true,
@@ -72,8 +76,8 @@
   },
   "error": null,
   "total": 3738,
-  "segundos": 163.1,
-  "fecha": "2026-12-12T02:41:19+00:00",
+  "segundos": 136.1,
+  "fecha": "2026-12-13T02:40:55+00:00",
   "avisos": 1,
   "avisos_detalle": [
    "2026: el contador dice 504 y se han obtenido 491 registros únicos (números de resolución ausentes: [])"
@@ -88,8 +92,8 @@
   },
   "error": null,
   "total": 1992,
-  "segundos": 17.4,
-  "fecha": "2026-12-12T02:41:37+00:00"
+  "segundos": 16.7,
+  "fecha": "2026-12-13T02:41:11+00:00"
  },
  "oarc": {
   "ok": true,
@@ -100,8 +104,8 @@
   },
   "error": null,
   "total": 2709,
-  "segundos": 1.8,
-  "fecha": "2026-12-12T02:41:39+00:00"
+  "segundos": 4.7,
+  "fecha": "2026-12-13T02:41:16+00:00"
  },
  "canarias": {
   "ok": true,
@@ -112,19 +116,19 @@
   },
   "error": null,
   "total": 2570,
-  "segundos": 2.6,
-  "fecha": "2026-12-12T02:41:41+00:00"
+  "segundos": 3.1,
+  "fecha": "2026-12-13T02:41:19+00:00"
  },
  "tacrc": {
   "ok": true,
   "anios": {
    "2026": {
-    "registros": 23
+    "registros": 24
    }
   },
   "error": null,
-  "total": 2398,
-  "segundos": 3.4,
-  "fecha": "2026-12-12T02:30:10+00:00"
+  "total": 2399,
+  "segundos": 3.3,
+  "fecha": "2026-12-13T02:30:09+00:00"
  }
 }
