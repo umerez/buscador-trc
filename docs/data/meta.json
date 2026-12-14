@@ -1,6 +1,6 @@
 {
- "actualizado": "2026-12-13T02:41:19+00:00",
- "total": 31781,
+ "actualizado": "2026-12-14T02:41:23+00:00",
+ "total": 31800,
  "tribunales": [
   {
    "id": "tacrc",
@@ -131,7 +131,7 @@
    "idioma": "gl",
    "desde": 2018,
    "documento": "Resolución",
-   "total": 2003,
+   "total": 2024,
    "anios": {
     "2018": 132,
     "2019": 291,
@@ -141,7 +141,7 @@
     "2023": 227,
     "2024": 195,
     "2025": 250,
-    "2026": 196
+    "2026": 217
    },
    "fichero": "data/galicia.json"
   },
@@ -265,7 +265,7 @@
    "idioma": "es",
    "desde": 2015,
    "documento": "Resolución",
-   "total": 2570,
+   "total": 2568,
    "anios": {
     "2015": 33,
     "2016": 151,
@@ -278,7 +278,7 @@
     "2023": 225,
     "2024": 209,
     "2025": 298,
-    "2026": 289
+    "2026": 287
    },
    "fichero": "data/canarias.json"
   }
