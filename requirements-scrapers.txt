@@ -1,0 +1,6 @@
+# Dependencias de los scrapers y de construir_indice.py (pasada nocturna y workflow manual).
+# Las de la aplicación Streamlit están en requirements.txt, que es el que instala Streamlit Community Cloud.
+requests>=2.31
+beautifulsoup4>=4.12
+lxml>=5.0
+cryptography>=42.0

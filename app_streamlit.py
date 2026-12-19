@@ -185,7 +185,7 @@ st.markdown(f"**{len(res):,} resoluciones**".replace(",", ".") + ("" if hay_filt
 
 # ---------------------------------------------------------------- tabla
 
-CLASE = {"acuerdo": "Acuerdo", "cautelar": "Resolución (cautelar / desistimiento)", "rectificacion": "Resolución (rectificación)"}
+CLASE = {"acuerdo": "Acuerdo", "cautelar": "Resolución (cautelar / desistimiento)", "rectificacion": "Resolución (rectificación)", "incidente": "Resolución (incidente de ejecución)"}
 
 
 def _documento(fila) -> str:
@@ -225,12 +225,21 @@ st.dataframe(
     height=min(38 * (len(tabla) + 1), 900),
 )
 
+def _csv_de(resultados: pd.DataFrame):
+    # El CSV se genera solo cuando alguien pulsa el botón: sin filtros son unos 19 MB, y generarlo en cada
+    # recarga del script costaba tiempo y memoria por cada visitante.
+    def generar() -> bytes:
+        return resultados.drop(columns=["haystack", "rdig", "fecha", "num"]).to_csv(index=False).encode("utf-8")
+    return generar
+
+
 st.download_button(
     "Descargar estos resultados (CSV)",
-    data=res.drop(columns=["haystack", "rdig", "fecha", "num"]).to_csv(index=False).encode("utf-8"),
+    data=_csv_de(res),
     file_name="resoluciones.csv",
     mime="text/csv",
     disabled=res.empty,
+    on_click="ignore",
 )
 
 # ---------------------------------------------------------------- buscadores oficiales

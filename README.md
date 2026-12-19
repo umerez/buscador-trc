@@ -68,7 +68,7 @@ El detalle de cada repositorio (URLs, parámetros, formatos de las cabeceras, tr
 ## Uso local
 
 ```bash
-pip install -r requirements.txt
+pip install -r requirements-scrapers.txt
 python3 construir_indice.py --tribunal oarc --completo      # un tribunal, todos los años
 python3 construir_indice.py --actual                        # todos los tribunales, año en curso
 python3 -m scrapers.madrid 2024                             # probar un scraper suelto
@@ -90,7 +90,7 @@ Cada registro de `docs/data/<tribunal>.json` tiene estas claves (las vacías se 
 | `d` | objeto del contrato, resumen o título |
 | `a` | acto recurrido |
 | `c` | tipo de contrato |
-| `k` | clase de documento cuando no es la serie principal: `acuerdo`, `cautelar`, `rectificacion` |
+| `k` | clase de documento cuando no es la serie principal: `acuerdo`, `cautelar`, `rectificacion`, `incidente` |
 | `pdf` | URL del PDF (castellano si el tribunal lo ofrece) |
 | `p2` | URL del PDF en el otro idioma oficial (gallego, euskera) |
 | `url` | URL de la ficha HTML |
@@ -113,3 +113,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 En Streamlit Community Cloud: «New app» → repositorio `umerez/buscador-trc`, rama `main`, fichero `app_streamlit.py`.
 La aplicación relee el índice en cada despliegue; como el workflow nocturno hace commit de los JSON en el mismo
 repositorio, Streamlit Cloud redespliega sola con los datos nuevos.
+
+Streamlit Cloud instala `requirements.txt`, que lleva solo lo que usa la aplicación (Streamlit y pandas, con
+versión fijada) para que arranque antes al despertar. Las dependencias de los scrapers están en
+`requirements-scrapers.txt`; en local, para tener las dos cosas, instala ambos ficheros.

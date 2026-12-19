@@ -1,6 +1,5 @@
-requests>=2.31
-beautifulsoup4>=4.12
-lxml>=5.0
-cryptography>=42.0
-streamlit>=1.38
-pandas>=2.0
+# Solo lo que necesita app_streamlit.py: Streamlit Community Cloud instala este fichero al desplegar y al
+# despertar la aplicación, así que cuanto más ligero, antes arranca. Versiones fijadas para que no tenga que
+# resolver dependencias en cada arranque. Las de los scrapers están en requirements-scrapers.txt.
+streamlit==1.65.0
+pandas==2.3.3
