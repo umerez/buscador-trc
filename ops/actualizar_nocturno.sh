@@ -43,7 +43,11 @@ pasada() {
   # Avisos de novedades de hacienda.gob.es (resoluciones nuevas del TACRC): lee el buzón en solo lectura y amplía
   # scrapers/tacrc_avisos.tsv. Si falla, la pasada sigue: tacrc.py usa la lista que ya hay.
   "$PY" -m scrapers.tacrc_avisos || echo "AVISO: el lector de avisos del TACRC terminó con error; sigue la pasada"
+  # Registro de entradas (alertas por correo): lo que se commiteó a mano desde la última pasada se da por visto
+  # sin avisar; lo que trae esta pasada se apunta como novedad. Si falla, la pasada sigue sin él.
+  "$PY" -m alertas.entradas --origen manual --head || echo "AVISO: registro de entradas (a mano) con error"
   "$PY" construir_indice.py --actual || { echo "ERROR: construir_indice.py terminó con error"; return 4; }
+  "$PY" -m alertas.entradas --origen nocturna || echo "AVISO: registro de entradas (nocturna) con error"
   git add docs/data
   [ -f scrapers/tacrc_avisos.tsv ] && git add scrapers/tacrc_avisos.tsv
   if git diff --cached --quiet; then
@@ -60,7 +64,7 @@ SALIDA=$(mktemp)
 pasada > "$SALIDA" 2>&1
 RC=$?
 cat "$SALIDA" >> "$LOG"
-RESUMEN=$(grep -E '^(Índice:|Sin cambios|Subido|ERROR|AVISO)' "$SALIDA" | tr '\n' ' ')
+RESUMEN=$(grep -E '^(Índice:|Entradas:|Sin cambios|Subido|ERROR|AVISO)' "$SALIDA" | tr '\n' ' ')
 echo "$(date '+%Y-%m-%dT%H:%M:%S%z') rc=$RC $RESUMEN" > "$ESTADO"
 rm -f "$SALIDA"
 

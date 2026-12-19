@@ -48,6 +48,22 @@ busca un Python con las dependencias y avisa con una notificación del escritori
 tribunal quedan en `docs/data/estado.json`. Para volver a recorrer un tribunal a mano:
 `python3 construir_indice.py --tribunal madrid --actual`.
 
+## Registro de entradas (alertas por correo)
+
+`docs/data/entradas.json` guarda, para cada resolución, la fecha de la primera noche en que apareció en el índice y
+su origen: `n` (pasada nocturna, puede avisarse), `m` (pasada a mano, no se avisa nunca) o `i` (carga inicial). No se
+borra nunca, así que una resolución que desaparece una noche y vuelve no cuenta como nueva. La pasada nocturna lo
+actualiza en dos pasos: antes de construir el índice da por visto lo que se haya commiteado a mano desde la última
+pasada, y después apunta lo que trae la pasada. Si se pierde o se estropea: `python3 -m alertas.entradas --reconstruir`.
+
+Una pasada a mano que no se commitea antes de la nocturna se sube con ella y cuenta como nocturna: para que no
+avise, hay que commitearla. Las reglas de novedad (12 meses, freno, etiqueta) están en `alertas/reglas.py`; los
+temas y el glosario castellano-catalán de las alertas, en `alertas/temas.json` y `alertas/glosario.tsv`.
+`python3 -m alertas.simular --informe informe.md` mide temas y alertas de ejemplo sobre el historial real.
+
+En la búsqueda por texto, los términos de hasta tres letras sin espacios (UTE, IVA, PPT) se buscan como palabra
+entera, en la página, en Streamlit y en las alertas.
+
 ## Tribunales
 
 | Tribunal | Id | Cobertura | Fuente |

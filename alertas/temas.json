@@ -1,0 +1,41 @@
+{
+  "_nota": "Temas de las alertas. BORRADOR pendiente de revisión por Umerez. Una resolución casa con el tema si contiene cualquiera de las variantes (sin acentos ni mayúsculas, como trozo de texto). Las variantes catalanas salen del vocabulario real del índice de Cataluña. Ver alertas/simular.py para medir cada tema.",
+  "temas": [
+    {
+      "id": "criterios-adjudicacion",
+      "nombre": "Criterios de adjudicación",
+      "es": ["criterio de adjudicación", "criterios de adjudicación", "juicio de valor", "criterio de valoración", "criterios de valoración", "criterios evaluables", "criterio evaluable"],
+      "ca": ["criteri d'adjudicació", "criteris d'adjudicació", "judici de valor", "criteri de valoració", "criteris de valoració", "criteris avaluables"]
+    },
+    {
+      "id": "subsanacion",
+      "nombre": "Subsanación",
+      "es": ["subsana"],
+      "ca": ["esmena"]
+    },
+    {
+      "id": "solvencia",
+      "nombre": "Solvencia",
+      "es": ["solvencia"],
+      "ca": ["solvència"]
+    },
+    {
+      "id": "discrecionalidad-tecnica",
+      "nombre": "Discrecionalidad técnica",
+      "es": ["discrecionalidad técnica"],
+      "ca": ["discrecionalitat tècnica"]
+    },
+    {
+      "id": "precio-presupuesto",
+      "nombre": "Precio y presupuesto",
+      "es": ["presupuesto base", "presupuesto de licitación", "insuficiencia del presupuesto", "precio de mercado", "precios de mercado", "revisión de precios", "precios unitarios", "precio unitario", "cálculo del presupuesto", "costes salariales"],
+      "ca": ["pressupost base", "pressupost de licitació", "preus de mercat", "preu de mercat", "revisió de preus", "preus unitaris", "preu unitari", "costos salarials"]
+    },
+    {
+      "id": "ofertas-anormalmente-bajas",
+      "nombre": "Ofertas anormalmente bajas",
+      "es": ["anormalmente baja", "anormalmente bajas", "oferta anormal", "ofertas anormales", "anormalidad", "temerari", "presunción de temeridad", "incursa en temeridad", "incursas en temeridad", "temeridad de la oferta", "temeridad de las ofertas", "temeridad e inviabilidad", "baja desproporcionada", "oferta desproporcionada", "ofertas desproporcionadas", "anormal o desproporcionad", "anormales o desproporcionad"],
+      "ca": ["anormalment baix", "oferta anormal", "ofertes anormals", "anormalitat", "presumptament anormal", "baixa anormal", "baixa temerària", "baixa desproporcionada", "anormals o desproporcionat", "anormals o desproporcionad"]
+    }
+  ]
+}

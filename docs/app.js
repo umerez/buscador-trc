@@ -48,11 +48,28 @@
     return out.filter(Boolean);
   }
 
+  // Los términos de hasta 3 letras sin espacios (UTE, IVA, PPT) se buscan como palabra entera: como trozo,
+  // «iva» casaría con «administrativa». Los demás, como trozo de palabra. Misma regla en alertas/coincidencia.py.
+  const corto = (t) => t.length <= 3 && !/\s/.test(t);
+  const escRe = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  function comparador(t) {
+    if (!corto(t)) return (h) => h.includes(t);
+    const re = new RegExp("(^|[^a-z0-9])" + escRe(t) + "([^a-z0-9]|$)");
+    return (h) => re.test(h);
+  }
+
   const CLASES = { a: "[aáàâä]", e: "[eéèêë]", i: "[iíìîï]", o: "[oóòôö]", u: "[uúùûü]", n: "[nñ]", c: "[cç]" };
   function regexResaltado(terms) {
     if (!terms.length) return null;
-    const partes = terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/[aeiounc]/g, (c) => CLASES[c]));
-    return new RegExp("(" + partes.join("|") + ")", "gi");
+    const conLimites = terms.map((t) => {
+      const p = escRe(t).replace(/[aeiounc]/g, (c) => CLASES[c]);
+      return corto(t) ? "(?<![\\p{L}\\p{N}])" + p + "(?![\\p{L}\\p{N}])" : p;
+    });
+    try {
+      return new RegExp("(" + conLimites.join("|") + ")", "giu");
+    } catch (e) { // navegadores sin lookbehind: se resalta sin límites de palabra
+      return new RegExp("(" + terms.map((t) => escRe(t).replace(/[aeiounc]/g, (c) => CLASES[c])).join("|") + ")", "gi");
+    }
   }
   function resaltar(texto, re) {
     const e = esc(texto);
@@ -159,7 +176,7 @@
   }
 
   function filtrar(f) {
-    const terms = terminos(f.q);
+    const terms = terminos(f.q).map(comparador);
     const numF = normalizarNumero(f.num);
     const recRaw = norm(f.rec), recDig = soloDigitos(f.rec);
     const anio = parseInt(f.anio, 10) || 0;
@@ -179,7 +196,7 @@
         const okDig = recDig.length >= 3 && r._rd && (r._rd === recDig || (recDig.length >= 5 && r._rd.includes(recDig)));
         if (!okRaw && !okDig) return false;
       }
-      for (const t of terms) if (!r._h.includes(t)) return false;
+      for (const coincide of terms) if (!coincide(r._h)) return false;
       return true;
     });
   }

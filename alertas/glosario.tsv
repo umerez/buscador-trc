@@ -1,0 +1,68 @@
+# Glosario castellano -> catalán de las alertas. BORRADOR pendiente de revisión por Umerez.
+# Si un término libre (o una frase entre comillas) coincide con la primera columna, la alerta busca también
+# las variantes de la segunda (separadas por «|»). Sin acentos ni mayúsculas da igual: se normaliza al cargar.
+# `python3 -m alertas.simular --glosario` cuenta cuántas veces aparece cada variante en el índice de Cataluña.
+adjudicación	adjudicació
+adjudicataria	adjudicatària
+exclusión	exclusió
+excluida	exclosa
+pliego	plec
+pliegos	plecs
+oferta	oferta
+ofertas	ofertes
+baja	baixa
+anormalmente baja	anormalment baixa
+baja temeraria	baixa temerària
+temeraria	temerària
+criterio	criteri
+criterios	criteris
+juicio	judici
+juicio de valor	judici de valor
+valoración	valoració
+discrecionalidad	discrecionalitat
+discrecionalidad técnica	discrecionalitat tècnica
+subsanación	esmena
+subsanar	esmenar
+subsanable	esmenable
+presupuesto	pressupost
+precio	preu
+precios	preus
+valor estimado	valor estimat
+contrato	contracte
+obras	obres
+servicios	serveis
+suministro	subministrament
+suministros	subministraments
+recurso	recurs
+recurrente	recurrent
+desistimiento	desistiment
+inadmisión	inadmissió
+estimación	estimació
+desestimación	desestimació
+plazo	termini
+extemporáneo	extemporani
+garantía	garantia
+mesa de contratación	mesa de contractació
+órgano de contratación	òrgan de contractació
+subrogación	subrogació
+medios externos	mitjans externs
+unión temporal	unió temporal
+modificación	modificació
+prórroga	pròrroga
+lote	lot
+lotes	lots
+adscripción de medios	adscripció de mitjans
+motivación	motivació
+acuerdo marco	acord marc
+encargo	encàrrec
+medio propio	mitjà propi
+concesión	concessió
+limpieza	neteja
+mantenimiento	manteniment
+cláusula	clàusula
+cláusulas sociales	clàusules socials
+convenio colectivo	conveni col·lectiu
+documentación	documentació
+experiencia	experiència
+confidencialidad	confidencialitat
+igualdad de trato	igualtat de tracte

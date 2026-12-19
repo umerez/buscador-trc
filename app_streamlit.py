@@ -180,7 +180,11 @@ if rec.strip():
         m_dig |= df["rdig"].str.contains(dig, regex=False)
     mask &= m_raw | m_dig
 for termino in _terminos(q):
-    mask &= df["haystack"].str.contains(termino, regex=False)
+    # Hasta 3 letras sin espacios (UTE, IVA, PPT): palabra entera; si no, «iva» casaría con «administrativa».
+    if len(termino) <= 3 and not re.search(r"\s", termino):
+        mask &= df["haystack"].str.contains(rf"(?<![a-z0-9]){re.escape(termino)}(?![a-z0-9])", regex=True)
+    else:
+        mask &= df["haystack"].str.contains(termino, regex=False)
 
 res = df[mask].sort_values(["fecha", "anio", "num"], ascending=False, na_position="last")
 hay_filtro = bool(q or num or rec or anio != "Todos" or desde or hasta or sentido != "Todos")
