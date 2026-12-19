@@ -133,6 +133,10 @@ with st.sidebar:
         "Herramienta de uso libre y sin garantía, con finalidad orientativa. Los datos pertenecen a los tribunales "
         "que los publican. [Código y datos en GitHub](https://github.com/umerez/buscador-trc)."
     )
+    st.caption(
+        "Lo mantiene Esteban Umerez ([umerez.eu](https://umerez.eu/)). Las resoluciones de contratación de cada "
+        "semana también se pueden recibir por correo: [suscripción a la newsletter](https://umerez.eu/newsletter/)."
+    )
 
 # ---------------------------------------------------------------- filtros
 
