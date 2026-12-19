@@ -17,6 +17,7 @@ fecha y enlace al PDF; no da sentido, órgano ni objeto (para eso habría que le
 """
 from __future__ import annotations
 
+import json
 import logging
 import re
 from pathlib import Path
@@ -133,8 +134,35 @@ def _todos(sesion: Optional[Sesion]) -> List[Registro]:
     return _cache["todos"]
 
 
+RUTA_GUARDADO = Path(__file__).resolve().parent.parent / "docs" / "data" / "tacrc.json"
+
+
+def _guardados(anio: int) -> List[Registro]:
+    """Registros del año que ya estaban en el índice."""
+    try:
+        with open(RUTA_GUARDADO, encoding="utf-8") as f:
+            datos = json.load(f)
+    except (OSError, ValueError):
+        return []
+    campos = Registro.__dataclass_fields__
+    return [Registro(**{k: v for k, v in r.items() if k in campos}) for r in datos if r["n"].endswith(f"/{anio}")]
+
+
 def listar(anio: int, sesion: Optional[Sesion] = None) -> List[Registro]:
-    return sorted((r for r in _todos(sesion) if r.n.endswith(f"/{anio}")), key=lambda r: int(r.n.split("/")[0]))
+    """Resoluciones del año que dejan ver los archivos públicos, más las que ya estaban en el índice.
+
+    Los archivos (Wayback Machine, Common Crawl) solo añaden: que una consulta falle o que una URL no salga hoy
+    (el CDX de la Wayback Machine da 503 con frecuencia) no significa que la resolución haya desaparecido.
+    """
+    nuevos = {r.clave(): r for r in _todos(sesion) if r.n.endswith(f"/{anio}")}
+    conservados = 0
+    for r in _guardados(anio):
+        if r.clave() not in nuevos:
+            nuevos[r.clave()] = r
+            conservados += 1
+    if conservados:
+        log.info("TACRC %d: %d resoluciones que no han salido hoy se conservan del índice", anio, conservados)
+    return sorted(nuevos.values(), key=lambda r: int(r.n.split("/")[0]))
 
 
 if __name__ == "__main__":

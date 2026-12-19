@@ -236,11 +236,11 @@
     $("#mas").hidden = estado.mostrados >= estado.filtrados.length;
   }
 
-  const CLASE_DOC = { acuerdo: "Acuerdo", cautelar: "cautelar / desistimiento", rectificacion: "Rectificación" };
+  const CLASE_DOC = { acuerdo: "Acuerdo", cautelar: "cautelar / desistimiento", rectificacion: "Rectificación", incidente: "Incidente de ejecución" };
   function fila(r, trib, re) {
     let doc = trib ? trib.documento : "Resolución";
     if (r.k === "acuerdo") doc = "Acuerdo";
-    if (r.k === "cautelar" || r.k === "rectificacion") doc = "Resolución";
+    if (r.k === "cautelar" || r.k === "rectificacion" || r.k === "incidente") doc = "Resolución";
     const clase = r.k ? ` <span class="marca otros">${CLASE_DOC[r.k] || r.k}</span>` : "";
     const sent = r.s ? `<span class="marca ${r._c}">${esc(ETIQUETA[r._c] || "")}</span><br><small>${resaltar(r.s, re)}</small>` : "";
     const extra = [r.a, r.c].filter(Boolean).join(" · ");

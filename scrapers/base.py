@@ -37,7 +37,7 @@ class Registro:
     d: Optional[str] = None     # descripción: objeto del contrato, resumen o título
     a: Optional[str] = None     # acto recurrido (adjudicación, pliegos, exclusión, ...)
     c: Optional[str] = None     # tipo de contrato (servicios, obras, suministros, ...)
-    k: Optional[str] = None     # clase de documento: "resolucion" (por defecto), "acuerdo", "rectificacion", "cautelar"
+    k: Optional[str] = None     # clase de documento: "resolucion" (por defecto), "acuerdo", "rectificacion", "cautelar", "incidente"
     pdf: Optional[str] = None   # URL absoluta del PDF (versión principal: castellano si existe; si no, el original)
     p2: Optional[str] = None    # URL del PDF en el otro idioma oficial (Galicia: original gallego; OARC: euskera)
     url: Optional[str] = None   # URL absoluta de la ficha HTML (si existe)

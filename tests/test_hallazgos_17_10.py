@@ -7,7 +7,11 @@ import random
 import unittest
 from datetime import date, datetime, timedelta
 
-from scrapers import andalucia, cataluna, madrid
+import json
+import tempfile
+from pathlib import Path
+
+from scrapers import andalucia, cataluna, madrid, tacrc
 from scrapers.base import Registro
 
 
@@ -88,13 +92,21 @@ def _reg(n, r, pdf, f="2026-06-19"):
 
 class TestAndaluciaDuplicados(unittest.TestCase):
     def test_gana_la_fila_cuyo_pdf_cuadra(self):
-        # 401/2026: dos filas con el mismo recurso, una enlaza al PDF de la 396 (error de origen)
+        # 401/2026: una fila cuadra con su PDF y otra, con el mismo título, enlaza al PDF de la 396 (título mal tecleado):
+        # la buena conserva el 401 y la otra pasa a ser la 396, que estaba ausente del listado
+        mala = _reg("401/2026", "368/2026", "Resoluci%C3%B3n_396_2026_Recurso_368_2026.pdf")
+        buena = _reg("401/2026", "353/2026", "Resoluci%C3%B3n_401_2026_Recurso_353_2026.pdf", f="2026-06-18")
+        for orden in ([mala, buena], [buena, mala]):
+            out = {r.n: r for r in andalucia._deduplicar(list(orden), 2026)}
+            self.assertEqual(sorted(out), ["396/2026", "401/2026"])
+            self.assertIn("401_2026_Recurso_353", out["401/2026"].pdf)
+
+    def test_mismo_recurso_con_un_pdf_que_no_cuadra_se_queda_con_el_que_cuadra(self):
         mala = _reg("401/2026", "353/2026", "Resoluci%C3%B3n_396_2026_Recurso_368_2026.pdf")
         buena = _reg("401/2026", "353/2026", "Resoluci%C3%B3n_401_2026_Recurso_353_2026.pdf", f="2026-06-18")
         for orden in ([mala, buena], [buena, mala]):
             out = andalucia._deduplicar(list(orden), 2026)
-            self.assertEqual(len(out), 1)
-            self.assertIn("401_2026_Recurso_353", out[0].pdf)
+            self.assertTrue(all("401_2026_Recurso_353" in r.pdf for r in out if r.n == "401/2026"))
 
     def test_titulo_equivocado_se_reubica_si_su_numero_esta_libre(self):
         a = _reg("369/2026", "332/2026", "Resoluci%C3%B3n_369_2026_Recurso_332_2026.pdf")
@@ -151,6 +163,81 @@ class TestCatalunaMeses(unittest.TestCase):
     def test_relee_mes_a_mes_si_el_contador_no_cuadra(self):
         regs = cataluna._listado(SesionCatalunaFalsa(), 2026)
         self.assertEqual(len(regs), 40)
+
+
+# ---------------------------------------------------------------- Andalucía: rectificaciones e incidentes con título de resolución
+
+def _li(titulo, pdf, recurso, fecha="2026-07-03"):
+    return (f'<li><div class="views-field-title"><a href="https://www.juntadeandalucia.es/sites/default/files/2026-07/{pdf}">{titulo}</a></div>'
+            f'<div class="views-field-field-res-num-fecha-fecha"><time datetime="{fecha}T00:00:00Z">x</time></div>'
+            f'<div class="views-field-field-expediente-oc"><div class="field-content">Recurso {recurso}</div></div>'
+            f'<div class="views-field-field-observaciones"><div class="field-content">Texto.</div></div></li>')
+
+
+class TestAndaluciaSecundarios(unittest.TestCase):
+    def test_rectificacion_e_incidente_no_pisan_a_la_resolucion(self):
+        html = ('<div class="view-header">4 recursos disponibles</div><div class="view-content"><ul>'
+                + _li("Resolución 18/2026", "Resoluci%C3%B3n_18_2026_Recurso_3_2026.pdf", "3/2026")
+                + _li("Resolución 18/2026", "Resoluci%C3%B3n%20Rectificacion_18_2026_%28Resoluci%C3%B3n_446_2026_Recurso_427_2026%29.pdf", "427/2026")
+                + _li("Resolución 11/2026", "Resoluci%C3%B3n_11_2026_Recurso_6_2026.pdf", "6/2026")
+                + _li("Resolución 11/2026", "INCIDENTE%20EJECUCION_11_2026_Resoluci%C3%B3n_503_2026_Recurso_463_2026.pdf", "463/2026")
+                + '</ul></div>')
+        filas, _ = andalucia._parsear_pagina(html, 2026)
+        out = andalucia._deduplicar(filas, 2026)
+        claves = sorted(r.clave() for r in out)
+        self.assertEqual(claves, ["andalucia|incidente|11/2026", "andalucia|rectificacion|18/2026",
+                                  "andalucia|resolucion|11/2026", "andalucia|resolucion|18/2026"])
+        rect = next(r for r in out if r.k == "rectificacion")
+        self.assertTrue(rect.d.startswith("Rectificación de la Resolución 446/2026."))
+        inc = next(r for r in out if r.k == "incidente")
+        self.assertTrue(inc.d.startswith("Incidente de ejecución de la Resolución 503/2026."))
+
+    def test_incidente_cuyo_numero_va_detras_no_se_reclasifica(self):
+        # «Resolucion_546_23_Incidente_Ejecucion_5_23…» es la resolución 546 con su incidente en el mismo PDF
+        self.assertIsNone(andalucia._secundario("https://x/Resolucion_546_23_Incidente_Ejecucion_5_23_Recurso_266_23.pdf"))
+        self.assertIsNone(andalucia._secundario("https://x/Resolucion_433_2025_y_Resoluci%C3%B3n_Aclaraci%C3%B3n_20_2025.pdf"))
+
+    def test_mismo_pdf_con_recurso_mal_tecleado_es_la_misma_fila(self):
+        a = _reg("589/2026", "590/2026", "Resoluci%C3%B3n_589_2026_Recurso_590_2026_0.pdf")
+        b = _reg("589/2026", "589/2026", "Resoluci%C3%B3n_589_2026_Recurso_590_2026.pdf")
+        with self.assertNoLogs("scrapers.andalucia", level="WARNING"):
+            out = andalucia._deduplicar([a, b], 2026)
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0].r, "590/2026")
+
+
+# ---------------------------------------------------------------- Madrid: dos filas con el mismo título
+
+class TestMadridColision(unittest.TestCase):
+    def test_numero_repetido_con_otra_ficha_se_guarda_con_el_numero_de_su_ficha(self):
+        ac = {}
+        madrid._anadir(ac, Registro(t="madrid", n="93/2026", f="2026-01-15", url="https://www.comunidad.madrid/tacp/resolucion/932026"))
+        madrid._anadir(ac, Registro(t="madrid", n="93/2026", f="2026-01-15", url="https://www.comunidad.madrid/tacp/resolucion/942026"))
+        madrid._anadir(ac, Registro(t="madrid", n="93/2026", f="2026-01-15", url="https://www.comunidad.madrid/tacp/resolucion/932026"))
+        self.assertEqual(sorted(ac), ["madrid|resolucion|93/2026", "madrid|resolucion|94/2026"])
+
+    def test_n_de_url(self):
+        self.assertEqual(madrid._n_de_url("https://x/tacp/resolucion/1222026"), "122/2026")
+        self.assertEqual(madrid._n_de_url("https://x/tacp/resolucion/202026"), "20/2026")
+        self.assertIsNone(madrid._n_de_url(None))
+
+
+# ---------------------------------------------------------------- TACRC: el índice solo crece
+
+class TestTacrcSoloCrece(unittest.TestCase):
+    def test_conserva_lo_guardado_si_hoy_no_sale(self):
+        with tempfile.TemporaryDirectory() as d:
+            ruta = Path(d) / "tacrc.json"
+            ruta.write_text(json.dumps([{"t": "tacrc", "n": "5/2026", "f": "2026-01-20", "pdf": "https://x/5.pdf"},
+                                        {"t": "tacrc", "n": "9/2025", "pdf": "https://x/9.pdf"}]), encoding="utf-8")
+            antes, antes_todos = tacrc.RUTA_GUARDADO, tacrc._todos
+            tacrc.RUTA_GUARDADO = ruta
+            tacrc._todos = lambda sesion: [Registro(t="tacrc", n="7/2026", pdf="https://x/7.pdf")]
+            try:
+                regs = tacrc.listar(2026)
+            finally:
+                tacrc.RUTA_GUARDADO, tacrc._todos = antes, antes_todos
+        self.assertEqual([r.n for r in regs], ["5/2026", "7/2026"])
 
 
 if __name__ == "__main__":

@@ -44,6 +44,7 @@ import re
 import sys
 from datetime import date, timedelta
 from typing import Dict, List, Optional
+from urllib.parse import urlsplit
 
 from bs4 import BeautifulSoup
 
@@ -148,6 +149,32 @@ def _pagina(ses: Sesion, anio: int, page: int, ini: Optional[date] = None, fin: 
     return _sopa(html)
 
 
+_RE_N_URL = re.compile(r"/(\d{1,4})(20\d{2})/?$")
+
+
+def _n_de_url(url: Optional[str]) -> Optional[str]:
+    """Número que lleva el alias de la ficha: `/tacp/resolucion/1222026` → `122/2026`."""
+    m = _RE_N_URL.search(urlsplit(url).path) if url else None
+    return f"{int(m.group(1))}/{m.group(2)}" if m else None
+
+
+def _anadir(acumulado: Dict[str, Registro], reg: Registro) -> None:
+    """Suma `reg` al acumulado. Si su número ya está con otra ficha (dos filas con el mismo título), se prueba con el
+    número del alias de su ficha; si tampoco sirve, es la misma fila leída otra vez y se ignora."""
+    k = reg.clave()
+    previo = acumulado.get(k)
+    if previo is None:
+        acumulado[k] = reg
+        return
+    if reg.url and previo.url and reg.url != previo.url:
+        n_url = _n_de_url(reg.url)
+        if n_url and n_url != reg.n:
+            alt = Registro(**{**reg.__dict__, "n": n_url})
+            if alt.clave() not in acumulado:
+                log.info("madrid: dos filas con el título %s; la de la ficha %s se guarda como %s", reg.n, reg.url, n_url)
+                acumulado[alt.clave()] = alt
+
+
 def _leer_paginas(ses: Sesion, anio: int, ini: date, fin: date, acumulado: Dict[str, Registro]):
     """Recorre la paginación del rango [ini, fin] y suma a `acumulado` las filas nuevas. Devuelve el total declarado.
 
@@ -168,7 +195,7 @@ def _leer_paginas(ses: Sesion, anio: int, ini: date, fin: date, acumulado: Dict[
             reg = _fila(li, anio)
             if reg is None:
                 continue
-            acumulado.setdefault(reg.clave(), reg)
+            _anadir(acumulado, reg)
         if not filas or len(filas) < POR_PAGINA:
             break
         if total is not None and page + 1 >= math.ceil(total / POR_PAGINA) + 1:

@@ -188,7 +188,7 @@ def _listado(sesion: Sesion, anio: int) -> list[Registro]:
         soup = BeautifulSoup(html, "lxml")
         arts = _articulos(soup)
     if total is not None and len(arts) < total:
-        log.warning("%d: rows=%d devolvió %d de %d; paginando de %d en %d", anio, ROWS_MAX, len(arts), total, POR_PAGINA, POR_PAGINA)
+        log.info("%d: rows=%d devolvió %d de %d; paginando de %d en %d", anio, ROWS_MAX, len(arts), total, POR_PAGINA, POR_PAGINA)
         # La paginación no es estable (el orden cambia entre peticiones y algunos artículos se repiten o se
         # saltan), así que se dan hasta tres pasadas y se unen; la deduplicación de abajo quita los repetidos.
         arts = []
@@ -216,7 +216,19 @@ def _listado(sesion: Sesion, anio: int) -> list[Registro]:
             previo = registros.get(reg.clave())
             if previo is None:
                 registros[reg.clave()] = reg
-            else:  # mismo número repetido en el listado: completar huecos, no duplicar
+            else:
+                # Dos fichas distintas con el mismo título: si el nombre de la ficha de la segunda lleva otro número
+                # libre, es otra resolución con el título mal tecleado y se guarda con ese número.
+                if reg.url and previo.url and reg.url != previo.url:
+                    m = re.search(r"num\.?[\s_\-]*(\d{1,4})[\s_\-/]+(\d{4})", reg.url, re.I)
+                    n_url = numero(f"{m.group(1)}/{m.group(2)}") if m else None
+                    if n_url and n_url != reg.n:
+                        alt = Registro(**{**reg.__dict__, "n": n_url})
+                        if alt.clave() not in registros:
+                            log.info("%d: dos fichas con el título %s; la de %s se guarda como %s", anio, reg.n, reg.url, n_url)
+                            registros[alt.clave()] = alt
+                            continue
+                # mismo número repetido en el listado: completar huecos, no duplicar
                 for campo in ("f", "d", "s", "pdf", "url"):
                     if not getattr(previo, campo) and getattr(reg, campo):
                         setattr(previo, campo, getattr(reg, campo))

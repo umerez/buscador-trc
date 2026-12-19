@@ -95,6 +95,14 @@ _RE_KW_NUM = re.compile(r"(?:rectif\w*\.?|aclaraci\w*)[\s_\-–.]*(\d{1,4})[\s_/
 # solo letras tras «resolu» ([^\W\d_]): \w incluiría dígitos y «_» y se tragaría «Resolucion_563_24_Recurso_47» → «2/24»
 _RE_RESOL_NUM = re.compile(r"resolu[^\W\d_]*[\s_\-]*(\d{1,4})[\s_/\-]+(\d{2,4})", re.I)
 _RE_SUFIJO_RESUBIDA = re.compile(r"_(\d+)\.pdf$", re.I)
+# Nombre de PDF de un documento secundario que el título del listado presenta como una resolución más:
+# «Resolución Rectificación_18_2026_(Resolución_446_2026_Recurso_427_2026).pdf» o
+# «Incidente de Ejecución_6_2026 _Resolución_388_2026_Recurso_228_2026.pdf». Solo letras tras la palabra clave
+# ([^\W\d_]): \w se tragaría «EJECUCION_11_2026» y se quedaría con un número equivocado.
+_RE_SECUNDARIO = re.compile(
+    r"^(?:resolu[^\W\d_]*[\s_\-]*(?:de[\s_\-]+)?)?"
+    r"(?P<tipo>rectific[^\W\d_]*|aclarac[^\W\d_]*|incidente(?:[\s_\-]+de)?[\s_\-]+ejecuc[^\W\d_]*)"
+    r"[\s_\-]*(?P<num>\d{1,3})[\s_/\-]+(?P<an>\d{2,4})", re.I)
 
 
 # ---------------------------------------------------------------- parseo
@@ -113,6 +121,18 @@ def _num_pdf(pdf: Optional[str], anio: int) -> Optional[str]:
     if not m:
         return None
     return numero(f"{m.group(1)}/{m.group(2)}", anio)
+
+
+def _secundario(pdf: Optional[str]) -> Optional[tuple[str, str]]:
+    """(clase, número propio) si el nombre del PDF empieza por rectificación, aclaración o incidente de ejecución."""
+    if not pdf:
+        return None
+    nombre = unquote(urlsplit(pdf).path.rsplit("/", 1)[-1])
+    m = _RE_SECUNDARIO.match(nombre)
+    if not m:
+        return None
+    clase = "incidente" if m.group("tipo").lower().startswith("incid") else "rectificacion"
+    return clase, numero(f"{m.group('num')}/{m.group('an')}")
 
 
 def _parsear_titulo(titulo: str, anio: int) -> tuple[str, Optional[str], Optional[str]]:
@@ -154,6 +174,13 @@ def _parsear_pagina(html: str, anio: int) -> tuple[list[Registro], Optional[int]
         if not n:
             log.warning("título sin número: %r", titulo)
             continue
+        # el título dice «Resolución 18/2026» pero el PDF es la rectificación 18/2026 de la 446 (o el incidente de
+        # ejecución 11/2026 de la 503): serie propia, para que no pise a la resolución con ese número
+        if k is None:
+            sec = _secundario(pdf)
+            if sec:
+                k, n = sec
+                principal = _num_pdf(pdf, anio)
         # año mal tecleado en el título («Resolución 5/2005» con PDF Resolucion_5_25_Recurso_625_24.pdf):
         # si el título no es del año consultado y el nombre del PDF sí, manda el PDF
         if k is None and not n.endswith(f"/{anio}"):
@@ -171,8 +198,10 @@ def _parsear_pagina(html: str, anio: int) -> tuple[list[Registro], Optional[int]
         if recurso:
             recurso = re.sub(r"^recurso\s+", "", recurso, flags=re.I)
         d = _campo(li, "field-observaciones")
-        if k == "rectificacion" and principal:
-            d = f"Rectificación de la Resolución {principal}. {d}" if d else f"Rectificación de la Resolución {principal}."
+        if k in ("rectificacion", "incidente") and principal:
+            prefijo = ("Rectificación" if k == "rectificacion" else "Incidente de ejecución") + f" de la Resolución {principal}."
+            if not (d or "").startswith(prefijo):
+                d = f"{prefijo} {d}" if d else prefijo
         registros.append(Registro(
             t=TRIBUNAL["id"],
             n=n,
@@ -226,9 +255,11 @@ def _deduplicar(registros: list[Registro], anio: int) -> list[Registro]:
     salida: dict[str, Registro] = {}
     huerfanas: list[Registro] = []
     for clave, grupo in por_clave.items():
+        # misma resolución repetida con el recurso mal tecleado en el título (589 por 590, 322 por 332): el recurso
+        # que consta en el nombre del PDF decide que son la misma fila, no dos recursos distintos
         por_recurso: dict[Optional[str], list[Registro]] = {}
         for g in grupo:
-            por_recurso.setdefault(g.r, []).append(g)
+            por_recurso.setdefault(_recurso_pdf(g.pdf) or g.r, []).append(g)
         candidatas: list[Registro] = []
         for lote in por_recurso.values():
             # resubidas del mismo PDF: gana la que cuadra con su nombre de fichero, luego la fecha y la resubida más tardía
