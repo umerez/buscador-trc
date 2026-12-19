@@ -1,5 +1,5 @@
 {
-  "_nota": "Temas de las alertas. BORRADOR pendiente de revisión por Umerez. Una resolución casa con el tema si contiene cualquiera de las variantes (sin acentos ni mayúsculas, como trozo de texto). Las variantes catalanas salen del vocabulario real del índice de Cataluña. Ver alertas/simular.py para medir cada tema.",
+  "_nota": "Temas de las alertas, revisados por Umerez el 19/12/2026 (Subsanación incluye también la del propio recurso; Precio y presupuesto no incluye «valor estimado», que casi siempre aparece por la cuantía para recurrir). Una resolución casa con el tema si contiene cualquiera de las variantes (sin acentos ni mayúsculas, como trozo de texto). Las variantes catalanas salen del vocabulario real del índice de Cataluña. Ver alertas/simular.py para medir cada tema.",
   "temas": [
     {
       "id": "criterios-adjudicacion",

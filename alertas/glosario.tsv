@@ -1,4 +1,4 @@
-# Glosario castellano -> catalán de las alertas. BORRADOR pendiente de revisión por Umerez.
+# Glosario castellano -> catalán de las alertas, revisado por Umerez el 19/12/2026.
 # Si un término libre (o una frase entre comillas) coincide con la primera columna, la alerta busca también
 # las variantes de la segunda (separadas por «|»). Sin acentos ni mayúsculas da igual: se normaliza al cargar.
 # `python3 -m alertas.simular --glosario` cuenta cuántas veces aparece cada variante en el índice de Cataluña.
@@ -66,3 +66,17 @@ documentación	documentació
 experiencia	experiència
 confidencialidad	confidencialitat
 igualdad de trato	igualtat de tracte
+recurso especial	recurs especial
+anulación	anul·lació
+nulidad	nul·litat
+retroacción	retroacció
+legitimación	legitimació
+requerimiento	requeriment
+clasificación	classificació
+subcontratación	subcontractació
+suspensión	suspensió
+prohibición de contratar	prohibició de contractar
+declaración responsable	declaració responsable
+división en lotes	divisió en lots
+especificaciones técnicas	especificacions tècniques
+proporcionalidad	proporcionalitat
