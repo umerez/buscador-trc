@@ -8,7 +8,7 @@ TRIBUNAL = {
     "siglas": "TACP Madrid",
     "nombre": "Tribunal Administrativo de Contratación Pública de la Comunidad de Madrid",
     "ambito": "Comunidad de Madrid",
-    "buscador": "https://www.comunidad.madrid/tacp/busquedaresoluciones",
+    "buscador": "https://www.comunidad.madrid/info/tacp/resoluciones",
     "idioma": "es",                       # idioma de los documentos: es, ca, gl, eu
     "desde": 2011,                        # primer año con resoluciones en el repositorio
     "documento": "Resolución",            # cómo llama el tribunal a sus decisiones: Resolución / Acuerdo

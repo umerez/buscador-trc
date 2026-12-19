@@ -1,36 +1,31 @@
 """TACP Madrid: Tribunal Administrativo de Contratación Pública de la Comunidad de Madrid.
 
-Fuente: buscador Drupal 7 `https://www.comunidad.madrid/tacp/busquedaresoluciones` (GET).
+Fuente: buscador Drupal 10 `https://www.comunidad.madrid/info/tacp/resoluciones` (GET).
 
-Estrategia (comprobada el 11/10/2026):
+Portal nuevo (migración de comunidad.madrid detectada el 19/12/2026; el scraper devolvía 0 desde la noche del
+15/12). La dirección antigua `/tacp/busquedaresoluciones` redirige (301) a la nueva, pero con otro formulario;
+las fichas antiguas `/tacp/resolucion/NNNAAAA` redirigen a `/info/tacp/resolucion/NNNAAAA`, y los PDF antiguos
+`/tacp/sites/default/files/...` dan 404: los PDF están ahora en `/info/docs/<año o documents>/...`.
 
-- El año se acota con el rango de fechas del buscador (`field_fecha[date]` / `field_fecha_1[date]`,
-  dd/mm/aaaa). El buscador devuelve siempre 5 filas por página (`page` empieza en 0); no admite
-  `items_per_page` ni ningún otro parámetro para ampliar la página (no está expuesto en el formulario).
-  2024 = 488 resoluciones = 98 páginas.
-- Cada fila del listado trae: nº de resolución (con enlace a la ficha), fecha, descripción (body)
-  y un enlace al PDF del tipo `/tacp/file/NNNN/download?token=...` (funciona sin sesión, 200).
+Estrategia (comprobada el 19/12/2026):
+
+- El rango se acota con `fecha[min]` / `fecha[max]` (aaaa-mm-dd, ambos incluidos). `items_per_page` admite
+  5, 10, 25 y 50; se usa 50. `page` empieza en 0. Sin resultados, la página dice «No hay resultados…».
+- El contador va en el texto «1 - 50 de N resultados».
+- Cada resultado es un `article.buscador-resoluciones-result` con: nº de resolución (h2, con enlace a la
+  ficha), fecha (`time[datetime]`), resumen (`__summary`) y el enlace directo al PDF (`__link`), con un
+  parámetro `VersionId` que se quita (sin él, el servidor da la versión vigente: comprobado, 200 y PDF).
 - El listado NO trae recurso, sentido, tipo de contrato, acto recurrido ni procedencia. Esos campos
-  solo están en la ficha `/tacp/resolucion/NNNAAAA`, así que `listar()` abre una ficha por registro
-  (1 petición por resolución; `fichas=False` lo desactiva y deja solo n, f, d, pdf y url).
-  La ficha trae además el PDF con URL directa y estable
-  (`/tacp/sites/default/files/...pdf`), que se prefiere al enlace con token del listado.
+  solo están en la ficha (`dl.node-resolution__metadata`, pares dt/dd), así que `listar()` abre una ficha
+  por registro nuevo (`fichas=False` lo desactiva y deja solo n, f, d, pdf y url).
 - `o` (órgano) solo puede rellenarse con la categoría «Procedencia» (Consejerías, Hospitales,
   Municipios/Entidades Locales, Universidades, Otros Poderes Adjudicadores): el tribunal no publica
   el órgano concreto en los metadatos.
-- La categoría «Objeto» (Limpieza, TICs, Suministros Médicos...) se añade al final de `d` entre
-  paréntesis para que sea buscable.
-- Orden inestable (corregido el 17/10/2026): con muchas resoluciones el mismo día (hasta 26) la paginación
-  repite unas filas y salta otras, y el contador no cuadra (2026: 508 declaradas, 488 leídas). `listar` lee por
-  meses y, si un rango no cuadra con su contador, lo relee y lo parte hasta llegar a un día.
-- Trampa: el megamenú trae tres enlaces fijos a resoluciones destacadas (`/tacp/resolucion/...`)
-  fuera del `view-content`, y hay un segundo `div.view-content` (bloque lateral) sin filas de
-  resolución. Solo se leen los `li.views-row` del `view-content` que contiene
-  `views-field-field-numero-de-resolucion`.
-- Formato idéntico en 2011-2012 y 2024; solo cambia el nombre del PDF
-  (`Resolución-089-2011.pdf` / `resolucion-238-2020.pdf` / `resolucion_400-2025_expediente_375-2025.pdf`).
-- Algunas fichas enlazadas desde el listado devuelven 404 (en 2024: 293, 364 y 416; alias roto en el
-  propio portal). El registro se queda con los datos del listado (n, f, d, pdf con token) y sin `url`.
+- La categoría «Objeto» (Limpieza, TICs…) ya no figura en el portal nuevo. Los registros antiguos la llevan al
+  final de `d` como «(Objeto: …)»; `fusionar()` la conserva al refrescar el registro con el listado nuevo.
+- Orden inestable (corregido el 17/10/2026 en el portal antiguo; se mantiene por prudencia): con muchas
+  resoluciones el mismo día la paginación podía repetir unas filas y saltar otras. `listar` lee por meses y,
+  si un rango no cuadra con su contador, lo relee y lo parte hasta llegar a un día.
 - Rodeo a `Sesion`: `Sesion._pedir` reintenta tres veces (con esperas de 2+4+6 s) también los errores
   4xx, que son definitivos. Para las fichas se usa `_get_ficha`, que hace la petición directa con la
   misma pausa y solo delega en `Sesion.texto` (con reintentos) ante errores de red o 5xx.
@@ -44,7 +39,7 @@ import re
 import sys
 from datetime import date, timedelta
 from typing import Dict, List, Optional
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlunsplit
 
 from bs4 import BeautifulSoup
 
@@ -55,9 +50,9 @@ from scrapers.base import TIMEOUT, Registro, Sesion, limpiar, numero, fecha_iso,
 log = logging.getLogger("scrapers.madrid")
 
 BASE = "https://www.comunidad.madrid"
-BUSCADOR = BASE + "/tacp/busquedaresoluciones"
-POR_PAGINA = 5          # fijo en el buscador; no se puede ampliar
-MAX_PAGINAS = 400       # cortafuegos contra bucles (ningún año pasa de ~120 páginas)
+BUSCADOR = BASE + "/info/tacp/resoluciones"
+POR_PAGINA = 50         # máximo que admite el buscador (5, 10, 25, 50)
+MAX_PAGINAS = 400       # cortafuegos contra bucles
 
 TRIBUNAL = {
     "id": "madrid",
@@ -80,7 +75,8 @@ SENTIDOS = {
     "otros": "Otros",
 }
 
-_RE_TOTAL = re.compile(r"(\d+)\s+registros?\s+de\s+(\d+)")
+_RE_TOTAL = re.compile(r"de\s+([\d.]+)\s+resultados?")
+_RE_OBJETO = re.compile(r"\s*\(Objeto: [^)]*\)$")
 
 
 # ---------------------------------------------------------------- listado
@@ -89,21 +85,31 @@ def _sopa(html: str) -> BeautifulSoup:
     return BeautifulSoup(html, "lxml")
 
 
-def _view_content(soup: BeautifulSoup):
-    """El `div.view-content` del listado de resoluciones (no el del bloque lateral ni el megamenú)."""
-    for vc in soup.select("div.view-content"):
-        if vc.select_one("li.views-row .views-field-field-numero-de-resolucion"):
-            return vc
+def _filas(soup: BeautifulSoup):
+    return soup.select("article.buscador-resoluciones-result")
+
+
+def _total(soup: BeautifulSoup) -> Optional[int]:
+    """Total declarado («1 - 50 de 6075 resultados»); 0 si la página dice que no hay resultados."""
+    texto = soup.get_text(" ", strip=True)
+    m = _RE_TOTAL.search(texto)
+    if m:
+        return int(m.group(1).replace(".", ""))
+    if "No hay resultados" in texto:
+        return 0
     return None
 
 
-def _total(vc) -> Optional[int]:
-    m = _RE_TOTAL.search(vc.get_text(" ", strip=True))
-    return int(m.group(2)) if m else None
+def _pdf_limpio(href: Optional[str]) -> Optional[str]:
+    """URL absoluta del PDF sin la query (`VersionId`): sin ella el servidor sirve la versión vigente."""
+    if not href:
+        return None
+    p = urlsplit(absoluta(BASE, href))
+    return urlunsplit((p.scheme, p.netloc, p.path, "", ""))
 
 
-def _fila(li, anio: int) -> Optional[Registro]:
-    a = li.select_one(".views-field-field-numero-de-resolucion a[href]")
+def _fila(art, anio: int) -> Optional[Registro]:
+    a = art.select_one(".buscador-resoluciones-result__number a[href]")
     if a is None:
         return None
     n_txt = limpiar(a.get_text()) or ""
@@ -113,36 +119,27 @@ def _fila(li, anio: int) -> Optional[Registro]:
     url = absoluta(BASE, a["href"])
 
     f = None
-    fecha_el = li.select_one(".views-field-field-fecha .date-display-single")
-    if fecha_el is not None:
-        f = fecha_iso(fecha_el.get("content") or fecha_el.get_text())
-    if f is None:
-        fecha_el = li.select_one(".views-field-field-fecha .field-content")
-        if fecha_el is not None:
-            f = fecha_iso(fecha_el.get_text())
+    t = art.select_one(".buscador-resoluciones-result__date time")
+    if t is not None:
+        f = fecha_iso(t.get("datetime") or t.get_text())
 
     d = None
-    body = li.select_one(".views-field-body .field-content")
+    body = art.select_one(".buscador-resoluciones-result__summary")
     if body is not None:
         d = limpiar(body.get_text(" "))
 
-    pdf = None
-    doc = li.select_one(".views-field-field-documento a[href]")
-    if doc is not None:
-        pdf = absoluta(BASE, doc["href"])
+    doc = art.select_one("a.buscador-resoluciones-result__link[href]")
+    pdf = _pdf_limpio(doc["href"]) if doc is not None else None
 
     return Registro(t=TRIBUNAL["id"], n=n, f=f, d=d, pdf=pdf, url=url)
-
-
-def _dmy(d: date) -> str:
-    return d.strftime("%d/%m/%Y")
 
 
 def _pagina(ses: Sesion, anio: int, page: int, ini: Optional[date] = None, fin: Optional[date] = None):
     """Una página del listado. Sin rango explícito, el año entero."""
     params = {
-        "field_fecha[date]": _dmy(ini) if ini else f"01/01/{anio}",
-        "field_fecha_1[date]": _dmy(fin) if fin else f"31/12/{anio}",
+        "fecha[min]": (ini or date(anio, 1, 1)).isoformat(),
+        "fecha[max]": (fin or date(anio, 12, 31)).isoformat(),
+        "items_per_page": POR_PAGINA,
         "page": page,
     }
     html = ses.texto(BUSCADOR, params=params)
@@ -153,7 +150,7 @@ _RE_N_URL = re.compile(r"/(\d{1,4})(20\d{2})/?$")
 
 
 def _n_de_url(url: Optional[str]) -> Optional[str]:
-    """Número que lleva el alias de la ficha: `/tacp/resolucion/1222026` → `122/2026`."""
+    """Número que lleva el alias de la ficha: `/info/tacp/resolucion/1222026` → `122/2026`."""
     m = _RE_N_URL.search(urlsplit(url).path) if url else None
     return f"{int(m.group(1))}/{m.group(2)}" if m else None
 
@@ -178,21 +175,17 @@ def _anadir(acumulado: Dict[str, Registro], reg: Registro) -> None:
 def _leer_paginas(ses: Sesion, anio: int, ini: date, fin: date, acumulado: Dict[str, Registro]):
     """Recorre la paginación del rango [ini, fin] y suma a `acumulado` las filas nuevas. Devuelve el total declarado.
 
-    No corta cuando una página no aporta nada nuevo: con el orden inestable del buscador (muchas resoluciones
-    con la misma fecha) una página puede repetir filas y la siguiente traer las que faltaban. Se acota por el total
-    declarado (más una página de margen) y por MAX_PAGINAS.
+    No corta cuando una página no aporta nada nuevo: con un orden inestable una página puede repetir filas y la
+    siguiente traer las que faltaban. Se acota por el total declarado (más una página de margen) y por MAX_PAGINAS.
     """
     total: Optional[int] = None
     for page in range(MAX_PAGINAS):
         soup = _pagina(ses, anio, page, ini, fin)
-        vc = _view_content(soup)
-        if vc is None:
-            break
         if total is None:
-            total = _total(vc)
-        filas = vc.select("li.views-row")
-        for li in filas:
-            reg = _fila(li, anio)
+            total = _total(soup)
+        filas = _filas(soup)
+        for art in filas:
+            reg = _fila(art, anio)
             if reg is None:
                 continue
             _anadir(acumulado, reg)
@@ -206,11 +199,9 @@ def _leer_paginas(ses: Sesion, anio: int, ini: date, fin: date, acumulado: Dict[
 def _leer_rango(ses: Sesion, anio: int, ini: date, fin: date, incompletos: List[tuple]) -> Dict[str, Registro]:
     """Todas las resoluciones fechadas en [ini, fin].
 
-    El buscador pagina con un orden que no es estable entre peticiones cuando varias resoluciones comparten fecha
-    (hasta 26 el mismo día): al leer 5 en 5 se repiten unas y se saltan otras, y el contador no cuadra con lo leído
-    (2026: 508 declaradas, 488 leídas). Remedio: si el rango no cuadra con su contador se vuelve a leer (hasta tres
-    pasadas en rangos de una semana o menos) y, si sigue sin cuadrar, se parte por la mitad hasta llegar a un día.
-    Lo que no se pueda completar en un día se anota en `incompletos` (fecha, leídas, declaradas).
+    Si el rango no cuadra con su contador se vuelve a leer (hasta tres pasadas en rangos de una semana o menos)
+    y, si sigue sin cuadrar, se parte por la mitad hasta llegar a un día. Lo que no se pueda completar en un día
+    se anota en `incompletos` (fecha, leídas, declaradas).
     """
     acumulado: Dict[str, Registro] = {}
     dias = (fin - ini).days
@@ -241,40 +232,15 @@ def _meses(anio: int):
 
 # ---------------------------------------------------------------- ficha
 
-def _campo(soup: BeautifulSoup, nombre: str) -> List[str]:
-    """Valores (uno por `.field-item`) del campo Drupal `field-name-<nombre>`."""
-    div = soup.select_one(f"div.field-name-{nombre}")
-    if div is None:
-        return []
-    items = [limpiar(i.get_text(" ")) for i in div.select(".field-item")]
-    items = [i for i in items if i]
-    if items:
-        return items
-    # sin .field-item: quitar la etiqueta y quedarse con el resto
-    for lab in div.select(".field-label"):
-        lab.decompose()
-    v = limpiar(div.get_text(" "))
-    return [v] if v else []
-
-
-def _uno(soup: BeautifulSoup, nombre: str) -> Optional[str]:
-    vals = _campo(soup, nombre)
-    return ", ".join(vals) if vals else None
-
-
-def _pdf_ficha(soup: BeautifulSoup) -> Optional[str]:
-    div = soup.select_one("div.field-name-field-documento")
-    if div is None:
-        return None
-    hrefs = [a["href"] for a in div.select("a[href]")]
-    # preferir la URL directa a sites/default/files; después cualquier .pdf; después lo que haya
-    for h in hrefs:
-        if "/sites/default/files/" in h:
-            return absoluta(BASE, h)
-    for h in hrefs:
-        if h.lower().endswith(".pdf") or "download" in h:
-            return absoluta(BASE, h)
-    return absoluta(BASE, hrefs[0]) if hrefs else None
+def _metadato(soup: BeautifulSoup, etiqueta: str) -> Optional[str]:
+    """Valor (dd) de la fila de metadatos cuya etiqueta (dt) es `etiqueta`."""
+    for fila in soup.select("dl.node-resolution__metadata .node-resolution__metadata-row"):
+        dt, dd = fila.find("dt"), fila.find("dd")
+        if dt is None or dd is None:
+            continue
+        if (limpiar(dt.get_text(" ")) or "").lower() == etiqueta.lower():
+            return limpiar(dd.get_text(" "))
+    return None
 
 
 def _get_ficha(ses: Sesion, url: str) -> Optional[str]:
@@ -312,45 +278,60 @@ def _completar(reg: Registro, ses: Sesion) -> bool:
         return False
     soup = _sopa(html)
 
-    exp = _uno(soup, "field-numero-de-expediente")
+    exp = _metadato(soup, "Nº de expediente")
     if exp:
         reg.r = numero(exp) if re.search(r"\d", exp) else exp
 
-    tipo = _uno(soup, "field-tipo-de-resolucion")
+    tipo = _metadato(soup, "Tipo de resolución")
     if tipo:
         reg.s = SENTIDOS.get(tipo.lower(), tipo)
 
-    reg.c = _uno(soup, "field-tipo-contrato") or reg.c
-    reg.a = _uno(soup, "field-acto-recurrido") or reg.a
-    reg.o = _uno(soup, "field-procedencia") or reg.o
+    reg.c = _metadato(soup, "Tipo de contrato") or reg.c
+    reg.a = _metadato(soup, "Acto recurrido") or reg.a
+    reg.o = _metadato(soup, "Procedencia") or reg.o
 
     if not reg.f:
-        reg.f = fecha_iso(_uno(soup, "field-fecha"))
+        t = soup.select_one(".node-resolution__date time")
+        reg.f = fecha_iso(t.get("datetime") or t.get_text()) if t is not None else None
     if not reg.d:
-        reg.d = _uno(soup, "body")
+        body = soup.select_one(".node-resolution__body")
+        reg.d = limpiar(body.get_text(" ")) if body is not None else None
 
-    objeto = [v for v in _campo(soup, "field-objeto") if v.lower() != "otros"]
-    if objeto:
-        suf = f"(Objeto: {', '.join(objeto)})"
-        if reg.d:
-            if suf not in reg.d:
-                reg.d = f"{reg.d} {suf}"
-        else:
-            reg.d = suf
-
-    pdf = _pdf_ficha(soup)
-    if pdf:
-        reg.pdf = pdf
+    doc = soup.select_one("a.node-resolution__download-link[href]")
+    if doc is not None:
+        reg.pdf = _pdf_limpio(doc["href"])
     return True
+
+
+# ---------------------------------------------------------------- fusión con el índice
+
+def fusionar(viejo: dict, nuevo: dict) -> dict:
+    """Registro ya indexado (`viejo`) refrescado con lo leído en el listado (`nuevo`).
+
+    Manda el listado (resumen, PDF y ficha con las direcciones del portal nuevo); de lo viejo se conservan los
+    campos que solo da la ficha (r, s, o, a, c) y la coletilla «(Objeto: …)», que el portal nuevo ya no publica.
+    Si el listado no trae PDF, se queda el antiguo, salvo que sea del portal antiguo (`/tacp/...`), que ya da 404.
+    """
+    r = {**viejo, **nuevo}
+    if not nuevo.get("pdf"):
+        antiguo = viejo.get("pdf") or ""
+        if antiguo and "comunidad.madrid/tacp/" not in antiguo:
+            r["pdf"] = antiguo
+        else:
+            r.pop("pdf", None)
+    m = _RE_OBJETO.search(viejo.get("d") or "")
+    if m and "(Objeto:" not in (r.get("d") or ""):
+        r["d"] = f"{r['d']} {m.group(0).strip()}" if r.get("d") else m.group(0).strip()
+    return r
 
 
 # ---------------------------------------------------------------- API
 
 def listar(anio: int, sesion: Optional[Sesion] = None, fichas: bool = True, omitir=None) -> List[Registro]:
-    """Devuelve TODAS las resoluciones del año (recorre la paginación de 5 en 5).
+    """Devuelve TODAS las resoluciones del año (lee el listado mes a mes, de 50 en 50).
 
-    Con `fichas=True` (por defecto) abre la ficha de cada resolución para completar recurso, sentido,
-    tipo de contrato, acto recurrido, procedencia y la URL directa del PDF. `[]` si el año no tiene nada.
+    Con `fichas=True` (por defecto) abre la ficha de cada resolución no omitida para completar recurso, sentido,
+    tipo de contrato, acto recurrido y procedencia. `[]` si el año no tiene nada.
     """
     ses = sesion or Sesion()
     incompletos: List[tuple] = []

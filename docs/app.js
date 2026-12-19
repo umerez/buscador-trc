@@ -273,7 +273,7 @@
       return base + (qs ? (base.includes("?") ? "&" : "?") + qs : "");
     };
     switch (t.id) {
-      case "madrid": return u("https://www.comunidad.madrid/tacp/busquedaresoluciones", { field_numero_de_resolucion: na, field_numero_de_expediente: f.rec, search_api_views_fulltext: q });
+      case "madrid": return u("https://www.comunidad.madrid/info/tacp/resoluciones", { numero_resolucion: na, numero_expediente: f.rec, search: q, items_per_page: "50" });
       case "cyl": return u("https://www.cccyl.es/es/tribunal-administrativo-recursos-contractuales-castilla-leo/resoluciones.buscar", { formName: "searchForm", S_RES_NUMERO_RES_min: na, S_RES_NUM_RECURSO_min: f.rec, pattern: q });
       case "andalucia": return u("https://www.juntadeandalucia.es/organismos/tarc/servicios/resoluciones.html", { field_res_num_fecha_res: na, field_expediente_oc: f.rec, text: q, items_per_page: "50" });
       case "galicia": return null; // formulario POST (se genera aparte)

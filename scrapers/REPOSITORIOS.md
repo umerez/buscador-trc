@@ -12,7 +12,7 @@ UA usado: `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (K
 | Tribunal | Vía | Búsqueda por nº | PDF | Cobertura | Obstáculo |
 | --- | --- | --- | --- | --- | --- |
 | TACRC | API JSON tras SharePoint | Bloqueada: Cloudflare Turnstile validado en servidor | URL predecible solo si se conocen recurso + resolución + fecha | 2011-2026 | Turnstile |
-| TACP Madrid | GET Drupal | `field_numero_de_resolucion=400/2025` | href en la ficha `/tacp/resolucion/4002025` | 2011-2026 (5.964) | ninguno |
+| TACP Madrid | GET Drupal 10 (portal nuevo, 15/12/2026) | `numero_resolucion=400/2025` en `/info/tacp/resoluciones` | href del listado o de la ficha `/info/tacp/resolucion/4002025` | 2011-2026 (5.964) | ninguno |
 | TARCCYL (Castilla y León) | GET Proxia (cccyl.es) | `S_RES_NUMERO_RES_min=185/2024` + `formName=searchForm` | href en ficha o listado anual | 2012-2026 | ninguno |
 | Castilla-La Mancha | No tiene tribunal propio: convenio con el TACRC | Ver TACRC; recurso lleva sufijo «CLM NN-AAAA» | Ver TACRC | 2012- | Turnstile |
 | TARCJA (Andalucía) | GET Drupal | `field_res_num_fecha_res=271/2024` | href del listado (carpeta por mes de subida) | 2011-2026 | ninguno |
@@ -58,11 +58,13 @@ agregador real es privado (Recursio, con registro). Hay que ir tribunal a tribun
 
 ### TACP Comunidad de Madrid
 
-- Buscador GET: `https://www.comunidad.madrid/tacp/busquedaresoluciones`. Parámetros: `field_numero_de_resolucion` (exacto, `400/2025`), `field_numero_de_expediente` (nº de recurso), `field_fecha[date]` / `field_fecha_1[date]` (dd/mm/aaaa), `search_api_views_fulltext`, `im_field_tipo_de_resolucion` (35 Desestimatoria, 41 Estimatoria, 10 Parcial, 53 Inadmisión, 45 Otros), `page` (0-based, 5 por página).
-- Ficha: `https://www.comunidad.madrid/tacp/resolucion/NNNAAAA` (nº a 3 cifras + año, p. ej. `4002025`, `0012025`, `0892011`).
-- Parseo: contador «N registros de M» y filas dentro de `class="view-content"`. Ojo: el megamenú trae tres enlaces fijos a resoluciones destacadas fuera del `view-content`.
-- PDF: href en ficha o listado. Nombres variables: `files/resolucion_400-2025_expediente_375-2025.pdf`, `files/resolucion-238-2020.pdf`, `files/Resoluci%C3%B3n-089-2011.pdf`.
-- `curl -sS -G -A "$UA" --data-urlencode "field_numero_de_resolucion=400/2025" https://www.comunidad.madrid/tacp/busquedaresoluciones`
+Portal nuevo desde el 15/12/2026 (Drupal 10, dentro de `/info/`). Las direcciones antiguas de buscador y fichas redirigen (301); los PDF antiguos (`/tacp/sites/default/files/...`) dan 404.
+
+- Buscador GET: `https://www.comunidad.madrid/info/tacp/resoluciones`. Parámetros: `fecha[min]` / `fecha[max]` (aaaa-mm-dd, incluidos), `anio`, `numero_resolucion`, `numero_expediente`, `search`, `items_per_page` (5, 10, 25 o 50) y `page` (0-based). Los enlaces de la ficha permiten filtrar también por `tipo_contrato`, `sentido`, `acto_recurrido` y `tipo_organo` (identificadores numéricos).
+- Ficha: `https://www.comunidad.madrid/info/tacp/resolucion/NNNAAAA` (nº a 3 cifras + año, p. ej. `0932025`; alguna lleva sufijo `-0`). Metadatos en `dl.node-resolution__metadata` (dt/dd): «Nº de expediente», «Tipo de contrato», «Tipo de resolución», «Acto recurrido», «Procedencia». La categoría «Objeto» del portal antiguo ya no figura.
+- Parseo del listado: contador «1 - 50 de N resultados» (sin resultados: «No hay resultados para la búsqueda actual en este portal.») y un `article.buscador-resoluciones-result` por resolución, con número (h2), fecha (`time[datetime]`), resumen y enlace al PDF.
+- PDF: `/info/docs/<año>/Resolución NNN-AAAA Expediente NNN-AAAA.pdf` (2026) o `/info/docs/documents/<nombre antiguo>.pdf`, con `?VersionId=...`; sin ese parámetro el servidor sirve la versión vigente.
+- `curl -sS -G -A "$UA" --data-urlencode "fecha[min]=2026-12-01" --data-urlencode "fecha[max]=2026-12-31" --data-urlencode "items_per_page=50" https://www.comunidad.madrid/info/tacp/resoluciones`
 
 ### TARCCYL (Castilla y León, en cccyl.es)
 
@@ -165,4 +167,13 @@ Tras revisar la primera pasada nocturna en Yoda (16/10/2026, 18:28) y comparar e
 - **TACP Madrid.** Tras la lectura por meses quedan siete resoluciones sin leer en seis días (2026-01-15, 01-29, 04-23, 04-30, 09-03, 09-17), de 20 que había. Se añade un tratamiento para dos filas con el mismo título y fichas distintas (se guarda la segunda con el número de su alias de ficha, `/tacp/resolucion/1222026` = 122/2026). `ops/diagnosticar_dia_madrid.py AAAA-MM-DD` dice, para un día, si hay números repetidos o filas que el buscador declara y no devuelve.
 - **TCCSP.** Con la relectura mes a mes pasa de 384 a 391 de 394; quedan tres sin leer y ningún número ausente en la serie, así que pueden ser filas repetidas o acuerdos. El aviso «rows=1000 devolvió 10 de 394» es un comportamiento conocido del servidor en 2026 y pasa a información.
 - **TACRC.** El CDX de la Wayback Machine devolvió 503 para `minhap.gob.es`. El índice del TACRC solo puede crecer (los archivos no borran), así que `tacrc.listar` conserva lo ya indexado cuando una URL no sale en una pasada.
+
+## Migración del portal de Madrid (19/12/2026)
+
+- **Síntoma.** Desde la pasada del 15/12/2026 el TACP de Madrid devolvía 0 resultados («recuento sospechoso (0 < 580)»): el índice conservaba lo guardado, pero no entraba nada nuevo.
+- **Causa.** comunidad.madrid migró el portal. `/tacp/busquedaresoluciones` redirige a `/info/tacp/resoluciones`, que tiene otro formulario y otro HTML. Además, los 6.020 PDF indexados con la ruta antigua daban 404.
+- **Arreglo.** `madrid.py` lee el portal nuevo (50 por página, por meses como antes). `construir_indice.py` admite una regla de fusión propia por tribunal (`fusionar`): en Madrid manda el listado nuevo (PDF y ficha) y se conservan los campos de ficha ya indexados y la coletilla «(Objeto: …)», que el portal nuevo no publica. Pasada completa 2011-2026 el 19/12/2026 para renovar los enlaces.
+- **Filas de otro año.** El portal tiene filas duplicadas con el título de otro año y alias de ficha con sufijo `-0`: «309/2023» fechada el 22/06/2026 con el PDF de la 309/2026, «010/2025» del 08/01/2026 con el PDF de la 10/2026, «131/2025» del 12/03/2026 con el PDF de la 131/2026. Al pasar por el año de su fecha pisaban a la resolución auténtica de ese número (la 309/2023, la 131/2025 y la 10/2025 habían desaparecido del índice, ya antes de la migración). `construir_indice.py` ya no deja que una fila con número de otro año sustituya a un registro de ese número fechado en su año; si no hay registro auténtico, la fila se indexa como hasta ahora.
+- **PDF sin sustituto.** Si el portal nuevo no da PDF (la 198/2026 no lo tiene en su ficha), se quita el del portal antiguo, que da 404.
+- `ops/diagnosticar_dia_madrid.py` sigue con los parámetros del portal antiguo y no sirve hasta que se adapte.
 

@@ -1,6 +1,6 @@
 {
- "actualizado": "2026-12-19T02:34:01+00:00",
- "total": 31864,
+ "actualizado": "2026-12-19T17:23:35+00:00",
+ "total": 31879,
  "tribunales": [
   {
    "id": "tacrc",
@@ -38,11 +38,11 @@
    "siglas": "TACP Madrid",
    "nombre": "Tribunal Administrativo de Contratación Pública de la Comunidad de Madrid",
    "ambito": "Comunidad de Madrid",
-   "buscador": "https://www.comunidad.madrid/tacp/busquedaresoluciones",
+   "buscador": "https://www.comunidad.madrid/info/tacp/resoluciones",
    "idioma": "es",
    "desde": 2011,
    "documento": "Resolución",
-   "total": 6025,
+   "total": 6040,
    "anios": {
     "2011": 92,
     "2012": 158,
@@ -55,11 +55,11 @@
     "2019": 531,
     "2020": 359,
     "2021": 596,
-    "2022": 478,
-    "2023": 446,
+    "2022": 480,
+    "2023": 449,
     "2024": 488,
-    "2025": 542,
-    "2026": 580
+    "2025": 543,
+    "2026": 589
    },
    "fichero": "data/madrid.json"
   },

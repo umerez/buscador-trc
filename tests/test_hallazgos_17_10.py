@@ -18,8 +18,9 @@ from scrapers.base import Registro
 # ---------------------------------------------------------------- Madrid: paginación de orden inestable
 
 class SesionMadridFalsa:
-    """Imita el buscador Drupal del TACP: 5 por página y, entre resoluciones con la misma fecha, un orden
-    distinto en cada petición (justo lo que hace que se repitan unas filas y se salten otras)."""
+    """Imita el buscador del TACP (portal nuevo, desde el 15/12/2026): `items_per_page` filas por página y, entre
+    resoluciones con la misma fecha, un orden distinto en cada petición (lo que hacía que se repitieran unas filas
+    y se saltaran otras en el portal antiguo)."""
 
     def __init__(self, items, semilla=1):
         self.items = items          # [(número, fecha)]
@@ -28,23 +29,26 @@ class SesionMadridFalsa:
 
     def texto(self, url, params=None, **kw):
         self.peticiones += 1
-        ini = datetime.strptime(params["field_fecha[date]"], "%d/%m/%Y").date()
-        fin = datetime.strptime(params["field_fecha_1[date]"], "%d/%m/%Y").date()
+        ini = date.fromisoformat(params["fecha[min]"])
+        fin = date.fromisoformat(params["fecha[max]"])
+        por_pagina = int(params["items_per_page"])
         pagina = int(params["page"])
         sel = [it for it in self.items if ini <= it[1] <= fin]
         if not sel:
-            return "<html><body><p>Sin resultados</p></body></html>"
+            return "<html><body><p>No hay resultados para la búsqueda actual en este portal.</p></body></html>"
         self.rng.shuffle(sel)
         sel.sort(key=lambda it: it[1], reverse=True)       # sort estable: los empates quedan barajados
-        filas = sel[pagina * 5:(pagina + 1) * 5]
-        lis = "".join(
-            f'<li class="views-row"><div class="views-field views-field-field-numero-de-resolucion">'
-            f'<a href="/tacp/resolucion/{n}2026">{n}/2026</a></div>'
-            f'<div class="views-field views-field-field-fecha"><span class="date-display-single" '
-            f'content="{f.isoformat()}T00:00:00+01:00">{f:%d/%m/%Y}</span></div></li>'
+        filas = sel[pagina * por_pagina:(pagina + 1) * por_pagina]
+        arts = "".join(
+            f'<div class="views-row"><article class="resolution search-result buscador-resoluciones-result">'
+            f'<h2 class="buscador-resoluciones-result__number"><a href="/info/tacp/resolucion/{n}2026">{n}/2026</a></h2>'
+            f'<p class="buscador-resoluciones-result__date">Fecha: <time datetime="{f.isoformat()}T12:00:00Z">{f:%d/%m/%Y}</time></p>'
+            f'<div class="buscador-resoluciones-result__summary">Resumen {n}</div>'
+            f'<p class="buscador-resoluciones-result__document"><a class="buscador-resoluciones-result__link" '
+            f'href="/info/docs/2026/Resoluci%C3%B3n%20{n}-2026.pdf?VersionId=abc">PDF</a></p></article></div>'
             for n, f in filas)
-        return (f'<html><body><div class="view-content"><div>{len(filas)} registros de {len(sel)}</div>'
-                f'<ul>{lis}</ul></div></body></html>')
+        return (f'<html><body><div>{pagina * por_pagina + 1} - {pagina * por_pagina + len(filas)} de {len(sel)} resultados</div>'
+                f'{arts}</body></html>')
 
 
 def _items_madrid(total=508, semilla=7):
@@ -211,9 +215,9 @@ class TestAndaluciaSecundarios(unittest.TestCase):
 class TestMadridColision(unittest.TestCase):
     def test_numero_repetido_con_otra_ficha_se_guarda_con_el_numero_de_su_ficha(self):
         ac = {}
-        madrid._anadir(ac, Registro(t="madrid", n="93/2026", f="2026-01-15", url="https://www.comunidad.madrid/tacp/resolucion/932026"))
-        madrid._anadir(ac, Registro(t="madrid", n="93/2026", f="2026-01-15", url="https://www.comunidad.madrid/tacp/resolucion/942026"))
-        madrid._anadir(ac, Registro(t="madrid", n="93/2026", f="2026-01-15", url="https://www.comunidad.madrid/tacp/resolucion/932026"))
+        madrid._anadir(ac, Registro(t="madrid", n="93/2026", f="2026-01-15", url="https://www.comunidad.madrid/info/tacp/resolucion/932026"))
+        madrid._anadir(ac, Registro(t="madrid", n="93/2026", f="2026-01-15", url="https://www.comunidad.madrid/info/tacp/resolucion/942026"))
+        madrid._anadir(ac, Registro(t="madrid", n="93/2026", f="2026-01-15", url="https://www.comunidad.madrid/info/tacp/resolucion/932026"))
         self.assertEqual(sorted(ac), ["madrid|resolucion|93/2026", "madrid|resolucion|94/2026"])
 
     def test_n_de_url(self):

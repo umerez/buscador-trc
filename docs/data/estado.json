@@ -1,19 +1,65 @@
 {
  "madrid": {
-  "ok": false,
+  "ok": true,
   "anios": {
+   "2011": {
+    "registros": 92
+   },
+   "2012": {
+    "registros": 158
+   },
+   "2013": {
+    "registros": 208
+   },
+   "2014": {
+    "registros": 235
+   },
+   "2015": {
+    "registros": 224
+   },
+   "2016": {
+    "registros": 283
+   },
+   "2017": {
+    "registros": 393
+   },
+   "2018": {
+    "registros": 412
+   },
+   "2019": {
+    "registros": 531
+   },
+   "2020": {
+    "registros": 360
+   },
+   "2021": {
+    "registros": 595
+   },
+   "2022": {
+    "registros": 482
+   },
+   "2023": {
+    "registros": 449
+   },
+   "2024": {
+    "registros": 488
+   },
+   "2025": {
+    "registros": 540
+   },
    "2026": {
-    "conservado": 580,
-    "obtenido": 0
+    "registros": 592
    }
   },
-  "error": "2026: recuento sospechoso (0 < 580)",
-  "total": 6025,
-  "segundos": 9.2,
-  "fecha": "2026-12-19T02:30:20+00:00",
-  "avisos": 1,
+  "error": null,
+  "total": 6040,
+  "segundos": 258.8,
+  "fecha": "2026-12-19T17:23:35+00:00",
+  "avisos": 3,
   "avisos_detalle": [
-   "madrid 2026: solo 0 registros nuevos frente a 580 guardados; se conservan los guardados"
+   "madrid 2018: 1 día(s) con menos resoluciones que su contador tras repetir la lectura: 2018-03-22 (13/14)",
+   "madrid 2025: 2 día(s) con menos resoluciones que su contador tras repetir la lectura: 2025-07-30 (31/32), 2025-08-13 (12/13)",
+   "madrid 2026: 6 día(s) con menos resoluciones que su contador tras repetir la lectura: 2026-01-15 (9/10), 2026-01-29 (8/9), 2026-04-23 (11/13), 2026-04-30 (10/11), 2026-09-03 (27/28), 2026-09-17 (17/18)"
   ]
  },
  "cyl": {

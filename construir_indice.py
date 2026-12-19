@@ -191,11 +191,18 @@ def orden(reg: dict):
     return (reg.get("f") or "", anio_de(reg["n"]) or 0, int(reg["n"].split("/")[0]) if reg["n"].split("/")[0].isdigit() else 0)
 
 
+def _coherente(r: dict) -> bool:
+    """La fecha del registro es del mismo año que su número."""
+    a = anio_de(r.get("n", ""))
+    return bool(a and (r.get("f") or "")[:4] == str(a))
+
+
 def actualizar_tribunal(tid: str, anios: list[int], estado: dict) -> dict:
     mod = cargar_modulo(tid)
     ruta = DATOS / f"{tid}.json"
     existentes = leer_json(ruta, [])
     por_clave = {f"{r['t']}|{r.get('k', 'resolucion')}|{r['n']}": r for r in existentes}
+    originales = dict(por_clave)
     t0 = time.monotonic()
     resumen = {"ok": True, "anios": {}, "error": None}
     sesion = None
@@ -225,14 +232,46 @@ def actualizar_tribunal(tid: str, anios: list[int], estado: dict) -> dict:
             resumen["anios"][str(anio)] = {"error": str(e)}
             continue
         nuevos_d = [r.limpio() for r in nuevos]
+        # Filas con el número de otro año y la fecha de este (erratas del tribunal, a veces filas duplicadas con el
+        # título cambiado): no pisan a la resolución de ese número que ya está en el índice con la fecha de su año.
+        # Si el nombre del PDF da el mismo número con el año de la fecha, la fila es la resolución de ese año con el
+        # título mal puesto (131/2025 del 12/03/2026 con el PDF de la 131/2026): se guarda con ese número, salvo que
+        # el listado ya la traiga con su título correcto.
+        claves_listado = {f"{r['t']}|{r.get('k', 'resolucion')}|{r['n']}" for r in nuevos_d}
+        filtrados = []
+        for r in nuevos_d:
+            k = f"{r['t']}|{r.get('k', 'resolucion')}|{r['n']}"
+            actual = por_clave.get(k)
+            if anio_de(r["n"]) != anio and actual and _coherente(actual) and not _coherente(r):
+                pista = _num_anio_pdf(r.get("pdf"), date.today())
+                num = r["n"].split("/")[0]
+                if pista and num.isdigit() and pista[0] == int(num) and str(pista[1]) == (r.get("f") or "")[:4]:
+                    n2 = f"{pista[0]}/{pista[1]}"
+                    k2 = f"{r['t']}|{r.get('k', 'resolucion')}|{n2}"
+                    if k2 not in claves_listado:
+                        log.info("%s %d: la fila %s (fecha %s, PDF de la %s) se guarda como %s; la %s ya indexada se conserva",
+                                 tid, anio, r["n"], r.get("f"), n2, n2, r["n"])
+                        claves_listado.add(k2)
+                        filtrados.append({**r, "n": n2})
+                        continue
+                log.info("%s %d: la fila %s (fecha %s) no sustituye a la ya indexada con fecha %s",
+                         tid, anio, r["n"], r.get("f"), actual.get("f"))
+                continue
+            filtrados.append(r)
+        nuevos_d = filtrados
         if acepta_omitir:
+            fusionar = getattr(mod, "fusionar", None)   # regla propia del tribunal, si la tiene (Madrid)
             fusionados = []
             for r in nuevos_d:
                 k = f"{r['t']}|{r.get('k', 'resolucion')}|{r['n']}"
-                viejo = por_clave.get(k)
+                # lo indexado al empezar, aunque una pasada de otro año de esta misma ejecución ya lo haya retirado
+                viejo = por_clave.get(k) or originales.get(k)
                 if viejo:
-                    # lo nuevo del listado manda, salvo el PDF (la ficha suele dar la URL directa) y los campos que el listado no trae
-                    r = {**viejo, **r, **({"pdf": viejo["pdf"]} if viejo.get("pdf") else {})}
+                    if fusionar:
+                        r = fusionar(viejo, r)
+                    else:
+                        # lo nuevo del listado manda, salvo el PDF (la ficha suele dar la URL directa) y los campos que el listado no trae
+                        r = {**viejo, **r, **({"pdf": viejo["pdf"]} if viejo.get("pdf") else {})}
                 fusionados.append(r)
             nuevos_d = fusionados
         if antiguos_anio and len(nuevos_d) < UMBRAL_SOSPECHA * len(antiguos_anio):
