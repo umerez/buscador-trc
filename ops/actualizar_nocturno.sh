@@ -40,8 +40,12 @@ pasada() {
   [ -n "$PY" ] || { echo "ERROR: ningún Python con requests, bs4, lxml y cryptography"; return 2; }
   gh auth token --user umerez >/dev/null 2>&1 || echo "AVISO: gh no da token para la cuenta umerez; el push fallará"
   git pull --rebase --autostash -q origin main || { echo "ERROR: git pull falló"; return 3; }
+  # Avisos de novedades de hacienda.gob.es (resoluciones nuevas del TACRC): lee el buzón en solo lectura y amplía
+  # scrapers/tacrc_avisos.tsv. Si falla, la pasada sigue: tacrc.py usa la lista que ya hay.
+  "$PY" -m scrapers.tacrc_avisos || echo "AVISO: el lector de avisos del TACRC terminó con error; sigue la pasada"
   "$PY" construir_indice.py --actual || { echo "ERROR: construir_indice.py terminó con error"; return 4; }
   git add docs/data
+  [ -f scrapers/tacrc_avisos.tsv ] && git add scrapers/tacrc_avisos.tsv
   if git diff --cached --quiet; then
     echo "Sin cambios en el índice"
     return 0

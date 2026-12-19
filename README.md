@@ -38,6 +38,11 @@ ops/instalar_launchd.sh --probar   # además lanza una pasada ahora (10-15 min)
 ops/comprobar_estado.sh            # ¿está cargado?, ¿corrió esta noche?, ¿hay avisos?, ¿tiene gh el token de umerez?
 ```
 
+Antes de construir el índice, la pasada lee los avisos de novedades de hacienda.gob.es (`python3 -m scrapers.tacrc_avisos`):
+abre en solo lectura la carpeta del buzón donde llegan y añade las resoluciones nuevas del TACRC a `scrapers/tacrc_avisos.tsv`.
+Los datos del buzón no están en el repositorio: van en `~/.config/buscador-trc/avisos.json` (servidor, usuario y, si se
+quiere, carpeta) y la contraseña en el Llavero, como entrada de Internet de ese servidor y usuario.
+
 `actualizar_nocturno.sh` deja el resultado de cada pasada en `logs/ultimo_estado.txt`, evita pasadas simultáneas,
 busca un Python con las dependencias y avisa con una notificación del escritorio si falla. Los avisos de cada
 tribunal quedan en `docs/data/estado.json`. Para volver a recorrer un tribunal a mano:
@@ -47,7 +52,7 @@ tribunal quedan en `docs/data/estado.json`. Para volver a recorrer un tribunal a
 
 | Tribunal | Id | Cobertura | Fuente |
 | --- | --- | --- | --- |
-| Tribunal Administrativo Central de Recursos Contractuales (TACRC) | `tacrc` | sin índice | Su buscador exige Cloudflare Turnstile. La página enlaza al buscador oficial y construye la URL del PDF a partir de recurso, resolución y fecha. |
+| Tribunal Administrativo Central de Recursos Contractuales (TACRC) | `tacrc` | parcial, 2011- | Su buscador exige Cloudflare Turnstile. Índice parcial con los PDF que conservan la Wayback Machine y Common Crawl, más las resoluciones nuevas que anuncian los avisos de novedades de hacienda.gob.es (desde diciembre de 2026). La página construye además la URL del PDF a partir de recurso, resolución y fecha. |
 | TACP Comunidad de Madrid | `madrid` | 2011- | Buscador Drupal |
 | TARCCYL Castilla y León | `cyl` | 2012- | Listados anuales de cccyl.es |
 | TARCJA Andalucía | `andalucia` | 2011- | Buscador Drupal |
