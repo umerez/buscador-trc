@@ -163,5 +163,12 @@ class TestEnvio(unittest.TestCase):
         self.assertIn("1 nueva para", msg["subject"])
 
 
+class TestVocabulario(unittest.TestCase):
+    def test_vocabulario_publicado_al_dia(self):
+        from alertas import vocabulario
+        self.assertEqual(vocabulario.RUTA.read_text(encoding="utf-8"), vocabulario.texto(),
+                         "docs/alertas/vocabulario.json desfasado: python3 -m alertas.vocabulario")
+
+
 if __name__ == "__main__":
     unittest.main()

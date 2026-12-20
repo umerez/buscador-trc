@@ -1,0 +1,506 @@
+{
+ "temas": [
+  {
+   "id": "criterios-adjudicacion",
+   "nombre": "Criterios de adjudicación",
+   "es": [
+    "criterio de adjudicación",
+    "criterios de adjudicación",
+    "juicio de valor",
+    "criterio de valoración",
+    "criterios de valoración",
+    "criterios evaluables",
+    "criterio evaluable"
+   ],
+   "ca": [
+    "criteri d'adjudicació",
+    "criteris d'adjudicació",
+    "judici de valor",
+    "criteri de valoració",
+    "criteris de valoració",
+    "criteris avaluables"
+   ]
+  },
+  {
+   "id": "subsanacion",
+   "nombre": "Subsanación",
+   "es": [
+    "subsana"
+   ],
+   "ca": [
+    "esmena"
+   ]
+  },
+  {
+   "id": "solvencia",
+   "nombre": "Solvencia",
+   "es": [
+    "solvencia"
+   ],
+   "ca": [
+    "solvència"
+   ]
+  },
+  {
+   "id": "discrecionalidad-tecnica",
+   "nombre": "Discrecionalidad técnica",
+   "es": [
+    "discrecionalidad técnica"
+   ],
+   "ca": [
+    "discrecionalitat tècnica"
+   ]
+  },
+  {
+   "id": "precio-presupuesto",
+   "nombre": "Precio y presupuesto",
+   "es": [
+    "presupuesto base",
+    "presupuesto de licitación",
+    "insuficiencia del presupuesto",
+    "precio de mercado",
+    "precios de mercado",
+    "revisión de precios",
+    "precios unitarios",
+    "precio unitario",
+    "cálculo del presupuesto",
+    "costes salariales"
+   ],
+   "ca": [
+    "pressupost base",
+    "pressupost de licitació",
+    "preus de mercat",
+    "preu de mercat",
+    "revisió de preus",
+    "preus unitaris",
+    "preu unitari",
+    "costos salarials"
+   ]
+  },
+  {
+   "id": "ofertas-anormalmente-bajas",
+   "nombre": "Ofertas anormalmente bajas",
+   "es": [
+    "anormalmente baja",
+    "anormalmente bajas",
+    "oferta anormal",
+    "ofertas anormales",
+    "anormalidad",
+    "temerari",
+    "presunción de temeridad",
+    "incursa en temeridad",
+    "incursas en temeridad",
+    "temeridad de la oferta",
+    "temeridad de las ofertas",
+    "temeridad e inviabilidad",
+    "baja desproporcionada",
+    "oferta desproporcionada",
+    "ofertas desproporcionadas",
+    "anormal o desproporcionad",
+    "anormales o desproporcionad"
+   ],
+   "ca": [
+    "anormalment baix",
+    "oferta anormal",
+    "ofertes anormals",
+    "anormalitat",
+    "presumptament anormal",
+    "baixa anormal",
+    "baixa temerària",
+    "baixa desproporcionada",
+    "anormals o desproporcionat",
+    "anormals o desproporcionad"
+   ]
+  }
+ ],
+ "glosario": {
+  "adjudicacion": [
+   "adjudicació"
+  ],
+  "adjudicataria": [
+   "adjudicatària"
+  ],
+  "exclusion": [
+   "exclusió"
+  ],
+  "excluida": [
+   "exclosa"
+  ],
+  "pliego": [
+   "plec"
+  ],
+  "pliegos": [
+   "plecs"
+  ],
+  "oferta": [
+   "oferta"
+  ],
+  "ofertas": [
+   "ofertes"
+  ],
+  "baja": [
+   "baixa"
+  ],
+  "anormalmente baja": [
+   "anormalment baixa"
+  ],
+  "baja temeraria": [
+   "baixa temerària"
+  ],
+  "temeraria": [
+   "temerària"
+  ],
+  "criterio": [
+   "criteri"
+  ],
+  "criterios": [
+   "criteris"
+  ],
+  "juicio": [
+   "judici"
+  ],
+  "juicio de valor": [
+   "judici de valor"
+  ],
+  "valoracion": [
+   "valoració"
+  ],
+  "discrecionalidad": [
+   "discrecionalitat"
+  ],
+  "discrecionalidad tecnica": [
+   "discrecionalitat tècnica"
+  ],
+  "subsanacion": [
+   "esmena"
+  ],
+  "subsanar": [
+   "esmenar"
+  ],
+  "subsanable": [
+   "esmenable"
+  ],
+  "presupuesto": [
+   "pressupost"
+  ],
+  "precio": [
+   "preu"
+  ],
+  "precios": [
+   "preus"
+  ],
+  "valor estimado": [
+   "valor estimat"
+  ],
+  "contrato": [
+   "contracte"
+  ],
+  "obras": [
+   "obres"
+  ],
+  "servicios": [
+   "serveis"
+  ],
+  "suministro": [
+   "subministrament"
+  ],
+  "suministros": [
+   "subministraments"
+  ],
+  "recurso": [
+   "recurs"
+  ],
+  "recurrente": [
+   "recurrent"
+  ],
+  "desistimiento": [
+   "desistiment"
+  ],
+  "inadmision": [
+   "inadmissió"
+  ],
+  "estimacion": [
+   "estimació"
+  ],
+  "desestimacion": [
+   "desestimació"
+  ],
+  "plazo": [
+   "termini"
+  ],
+  "extemporaneo": [
+   "extemporani"
+  ],
+  "garantia": [
+   "garantia"
+  ],
+  "mesa de contratacion": [
+   "mesa de contractació"
+  ],
+  "organo de contratacion": [
+   "òrgan de contractació"
+  ],
+  "subrogacion": [
+   "subrogació"
+  ],
+  "medios externos": [
+   "mitjans externs"
+  ],
+  "union temporal": [
+   "unió temporal"
+  ],
+  "modificacion": [
+   "modificació"
+  ],
+  "prorroga": [
+   "pròrroga"
+  ],
+  "lote": [
+   "lot"
+  ],
+  "lotes": [
+   "lots"
+  ],
+  "adscripcion de medios": [
+   "adscripció de mitjans"
+  ],
+  "motivacion": [
+   "motivació"
+  ],
+  "acuerdo marco": [
+   "acord marc"
+  ],
+  "encargo": [
+   "encàrrec"
+  ],
+  "medio propio": [
+   "mitjà propi"
+  ],
+  "concesion": [
+   "concessió"
+  ],
+  "limpieza": [
+   "neteja"
+  ],
+  "mantenimiento": [
+   "manteniment"
+  ],
+  "clausula": [
+   "clàusula"
+  ],
+  "clausulas sociales": [
+   "clàusules socials"
+  ],
+  "convenio colectivo": [
+   "conveni col·lectiu"
+  ],
+  "documentacion": [
+   "documentació"
+  ],
+  "experiencia": [
+   "experiència"
+  ],
+  "confidencialidad": [
+   "confidencialitat"
+  ],
+  "igualdad de trato": [
+   "igualtat de tracte"
+  ],
+  "recurso especial": [
+   "recurs especial"
+  ],
+  "anulacion": [
+   "anul·lació"
+  ],
+  "nulidad": [
+   "nul·litat"
+  ],
+  "retroaccion": [
+   "retroacció"
+  ],
+  "legitimacion": [
+   "legitimació"
+  ],
+  "requerimiento": [
+   "requeriment"
+  ],
+  "clasificacion": [
+   "classificació"
+  ],
+  "subcontratacion": [
+   "subcontractació"
+  ],
+  "suspension": [
+   "suspensió"
+  ],
+  "prohibicion de contratar": [
+   "prohibició de contractar"
+  ],
+  "declaracion responsable": [
+   "declaració responsable"
+  ],
+  "division en lotes": [
+   "divisió en lots"
+  ],
+  "especificaciones tecnicas": [
+   "especificacions tècniques"
+  ],
+  "proporcionalidad": [
+   "proporcionalitat"
+  ]
+ },
+ "tribunales": [
+  {
+   "id": "tacrc",
+   "siglas": "TACRC",
+   "nombre": "Tribunal Administrativo Central de Recursos Contractuales"
+  },
+  {
+   "id": "madrid",
+   "siglas": "TACP Madrid",
+   "nombre": "Tribunal Administrativo de Contratación Pública de la Comunidad de Madrid"
+  },
+  {
+   "id": "cyl",
+   "siglas": "TARCCYL",
+   "nombre": "Tribunal Administrativo de Recursos Contractuales de Castilla y León"
+  },
+  {
+   "id": "andalucia",
+   "siglas": "TARCJA",
+   "nombre": "Tribunal Administrativo de Recursos Contractuales de la Junta de Andalucía"
+  },
+  {
+   "id": "galicia",
+   "siglas": "TACGal",
+   "nombre": "Tribunal Administrativo de Contratación Pública de la Comunidad Autónoma de Galicia"
+  },
+  {
+   "id": "navarra",
+   "siglas": "TACPN",
+   "nombre": "Tribunal Administrativo de Contratos Públicos de Navarra"
+  },
+  {
+   "id": "cataluna",
+   "siglas": "TCCSP",
+   "nombre": "Tribunal Català de Contractes del Sector Públic"
+  },
+  {
+   "id": "aragon",
+   "siglas": "TACPA",
+   "nombre": "Tribunal Administrativo de Contratos Públicos de Aragón"
+  },
+  {
+   "id": "oarc",
+   "siglas": "OARC/KEAO",
+   "nombre": "Órgano Administrativo de Recursos Contractuales de la Comunidad Autónoma de Euskadi / Kontratuen inguruko Errekurtsoen Administrazio Organoa"
+  },
+  {
+   "id": "canarias",
+   "siglas": "TACP Canarias",
+   "nombre": "Tribunal Administrativo de Contratos Públicos de la Comunidad Autónoma de Canarias"
+  }
+ ],
+ "sentidos": [
+  {
+   "id": "estima",
+   "nombre": "Estimación"
+  },
+  {
+   "id": "parcial",
+   "nombre": "Estimación parcial"
+  },
+  {
+   "id": "desestima",
+   "nombre": "Desestimación"
+  },
+  {
+   "id": "inadmite",
+   "nombre": "Inadmisión"
+  },
+  {
+   "id": "archivo",
+   "nombre": "Desistimiento, pérdida de objeto o archivo"
+  },
+  {
+   "id": "otros",
+   "nombre": "Otros"
+  }
+ ],
+ "tipos": [
+  "servicios",
+  "suministros",
+  "obras",
+  "concesiones"
+ ],
+ "limites": {
+  "alertas": 3,
+  "terminos": 5,
+  "min_letras": 3
+ },
+ "palabras_vacias": [
+  "a",
+  "al",
+  "als",
+  "amb",
+  "ante",
+  "bajo",
+  "con",
+  "contra",
+  "de",
+  "del",
+  "dels",
+  "desde",
+  "durante",
+  "e",
+  "el",
+  "els",
+  "en",
+  "entre",
+  "es",
+  "esa",
+  "ese",
+  "esta",
+  "este",
+  "hacia",
+  "hasta",
+  "ho",
+  "i",
+  "la",
+  "las",
+  "les",
+  "lo",
+  "los",
+  "mas",
+  "mediante",
+  "ni",
+  "no",
+  "o",
+  "os",
+  "para",
+  "pel",
+  "pels",
+  "per",
+  "pero",
+  "por",
+  "que",
+  "se",
+  "segun",
+  "si",
+  "sin",
+  "sobre",
+  "su",
+  "sus",
+  "tras",
+  "u",
+  "un",
+  "una",
+  "unas",
+  "unes",
+  "uno",
+  "unos",
+  "uns",
+  "y",
+  "ya"
+ ]
+}
