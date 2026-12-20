@@ -1,0 +1,349 @@
+"""Envío semanal de las alertas por correo. Fase 2: piloto con alertas definidas en un fichero local.
+
+Cada martes reúne las resoluciones que entraron en el índice desde el martes anterior (pasadas nocturnas del
+miércoles al martes, reglas de alertas/reglas.py), aplica las alertas de cada persona y envía un solo correo por
+Brevo. Si ninguna alerta tiene resultados, no envía nada.
+
+En la fase 2 las alertas y el destinatario viven en un fichero local que no se sube al repositorio
+(por defecto ~/.config/buscador-trc/alertas-piloto.json):
+
+    {"destinatario": "...",
+     "alertas": [{"nombre": "...", "tema": "solvencia"},
+                 {"nombre": "...", "q": "modificación", "tribunales": ["oarc"], "sentido": [...], "tipo": [...]}]}
+
+La clave de Brevo, el remitente y la dirección de contacto del pie se leen de la configuración de la newsletter
+(~/.config/newsletter-umerez/config.env: BREVO_API_KEY, FROM_EMAIL, FROM_NAME, REPLY_TO).
+
+    python3 -m alertas.enviar                      envío del martes de hoy (solo si hoy es martes y no se ha enviado)
+    python3 -m alertas.enviar --simular RUTA.html  escribe el correo en RUTA.html, sin enviar ni registrar
+    python3 -m alertas.enviar --prueba             envía ya, cualquier día, con «[Prueba]» en el asunto, sin registrar
+    python3 -m alertas.enviar --martes AAAA-MM-DD  calcula la semana que acaba ese martes
+
+Los envíos hechos se anotan en ~/.config/buscador-trc/alertas-enviados.json para no repetirlos si launchd lanza el
+script dos veces (por ejemplo, al despertar Yoda).
+"""
+from __future__ import annotations
+
+import argparse
+import html
+import json
+import os
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+from . import coincidencia as co
+from . import entradas as en
+from . import reglas
+
+TOPE_ALERTA, TOPE_CORREO = 15, 30
+BUSCADOR = "https://umerez.github.io/buscador-trc/"
+CONFIG = Path.home() / ".config" / "buscador-trc"
+PILOTO = CONFIG / "alertas-piloto.json"
+ENVIADOS = CONFIG / "alertas-enviados.json"
+NEWSLETTER = Path.home() / ".config" / "newsletter-umerez" / "config.env"
+LOG = en.RAIZ / "logs" / "alertas.log"
+UA = "buscador-trc-alertas/1.0"
+MESES = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre",
+         "noviembre", "diciembre")
+NOMBRE_SENTIDO = {"estima": "estimación", "parcial": "estimación parcial", "desestima": "desestimación",
+                  "inadmite": "inadmisión", "archivo": "archivo", "otros": "otros"}
+
+# Estilo cercano al de los correos de la newsletter.
+FUENTE = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
+TINTA, AZUL, GRIS = "#1a1a1a", "#1f4e79", "#666666"
+
+
+# ---------------------------------------------------------------- fechas y textos
+
+def fecha_corta(f: str | None) -> str:
+    return date.fromisoformat(f).strftime("%d/%m/%Y") if f else "sin fecha"
+
+
+def intervalo(desde: date, hasta: date) -> str:
+    """«del 16 al 22 de diciembre» (los dos días incluidos)."""
+    if desde.month == hasta.month:
+        return f"del {desde.day} al {hasta.day} de {MESES[hasta.month - 1]}"
+    return f"del {desde.day} de {MESES[desde.month - 1]} al {hasta.day} de {MESES[hasta.month - 1]}"
+
+
+def recortar(s: str, n: int = 320) -> str:
+    s = " ".join((s or "").split())
+    return s if len(s) <= n else s[:n].rsplit(" ", 1)[0] + "…"
+
+
+def url_buscador(**params) -> str:
+    p = {k: v for k, v in params.items() if v}
+    return BUSCADOR + ("?" + urllib.parse.urlencode(p) if p else "")
+
+
+def glosario_legible() -> dict[str, list[str]]:
+    """Glosario con las variantes catalanas tal como están escritas (con tildes), para enseñarlas en el correo."""
+    out: dict[str, list[str]] = {}
+    for linea in (co.CARPETA / "glosario.tsv").read_text(encoding="utf-8").splitlines():
+        if linea.strip() and not linea.startswith("#"):
+            es, _, ca = linea.partition("\t")
+            out[co.norm(es.strip())] = [v.strip() for v in ca.split("|") if v.strip()]
+    return out
+
+
+def describir(alerta: dict, siglas: dict[str, str]) -> list[str]:
+    """Qué se busca y con qué filtros, para la cabecera de cada alerta."""
+    out = []
+    if alerta.get("tema"):
+        t = co.temas()[alerta["tema"]]
+        out.append(f"Tema «{t['nombre']}»: " + ", ".join(t["es"]) + (f"; en catalán: {', '.join(t['ca'])}" if t["ca"] else ""))
+    if alerta.get("q"):
+        cat = [v for t in co.terminos(alerta["q"]) for v in glosario_legible().get(t, ())]
+        out.append(f"Términos: {alerta['q']}" + (f"; en catalán, también: {', '.join(cat)}" if cat else ""))
+    if alerta.get("tribunales"):
+        out.append("Tribunales: " + ", ".join(siglas.get(t, t) for t in alerta["tribunales"]))
+    if alerta.get("sentido"):
+        out.append("Sentido: " + ", ".join(NOMBRE_SENTIDO.get(s, s) for s in alerta["sentido"]))
+    if alerta.get("tipo"):
+        out.append("Tipo de contrato: " + ", ".join(alerta["tipo"])
+                   + " (también las resoluciones en que no consta o es mixto)")
+    return out or ["Todas las resoluciones nuevas"]
+
+
+# ---------------------------------------------------------------- selección
+
+def semana(martes: date) -> tuple[str, str]:
+    """(desde, hasta) para reglas.seleccionar: entradas del miércoles anterior al martes, ambos incluidos."""
+    return (martes - timedelta(days=7)).isoformat(), martes.isoformat()
+
+
+def resultados(alertas: list[dict], martes: date) -> tuple[list[dict], dict]:
+    registro = en.cargar()
+    registros = en.registros_de_ficheros()
+    meta = json.loads((en.DATOS / "meta.json").read_text(encoding="utf-8"))
+    siglas = {t["id"]: t.get("siglas", t["id"]) for t in meta["tribunales"]}
+    desde, hasta = semana(martes)
+    sel = reglas.seleccionar(registro, registros, desde, hasta)
+    out = []
+    for a in alertas:
+        hits = [(k, r, e) for k, r, e in sel["novedades"]
+                if co.coincide(a, r, co.texto_buscable(r, siglas.get(r["t"], "")))]
+        hits.sort(key=lambda x: (x[1].get("f") or "", x[1]["t"], x[0]), reverse=True)
+        out.append({"alerta": a, "hits": hits})
+    info = {"desde": desde, "hasta": hasta, "novedades": len(sel["novedades"]), "retenidas": sel["retenidas"],
+            "siglas": siglas}
+    return out, info
+
+
+# ---------------------------------------------------------------- composición
+
+def _resolucion_html(r: dict, etiqueta: str | None, siglas: dict, aviso_tipo: bool) -> str:
+    cab = [f"<strong>{html.escape(siglas.get(r['t'], r['t']))} {html.escape(r['n'])}</strong>",
+           fecha_corta(r.get("f"))]
+    if r.get("s"):
+        cab.append(html.escape(r["s"]))
+    if r.get("c"):
+        cab.append(html.escape(r["c"]))
+    marca = (f' <span style="background:#fff3cd;color:#7a5b00;font-size:12px;padding:1px 6px;border-radius:3px">'
+             f'{html.escape(etiqueta)}</span>') if etiqueta else ""
+    aviso = (' <span style="color:#7a5b00;font-size:12px">(tipo de contrato no consta o mixto)</span>'
+             if aviso_tipo else "")
+    org = f'<span style="color:{GRIS}">{html.escape(r["o"])}.</span> ' if r.get("o") else ""
+    enlaces = []
+    if r.get("pdf"):
+        enlaces.append(f'<a href="{html.escape(r["pdf"])}" style="color:{AZUL}">PDF</a>')
+    if r.get("url"):
+        enlaces.append(f'<a href="{html.escape(r["url"])}" style="color:{AZUL}">Ficha oficial</a>')
+    enlaces.append(f'<a href="{html.escape(url_buscador(num=r["n"], t=r["t"]))}" style="color:{AZUL}">En el buscador</a>')
+    return (f'<li style="margin:0 0 14px">{" · ".join(cab)}{marca}{aviso}<br>'
+            f'<span style="font-size:14px">{org}{html.escape(recortar(r.get("d") or r.get("a") or ""))}</span><br>'
+            f'<span style="font-size:13px">{" · ".join(enlaces)}</span></li>')
+
+
+def _resolucion_texto(r: dict, etiqueta: str | None, siglas: dict, aviso_tipo: bool) -> str:
+    cab = " · ".join(x for x in (f"{siglas.get(r['t'], r['t'])} {r['n']}", fecha_corta(r.get("f")), r.get("s"),
+                                 r.get("c"), f"[{etiqueta}]" if etiqueta else None,
+                                 "(tipo de contrato no consta o mixto)" if aviso_tipo else None) if x)
+    lineas = [f"- {cab}", f"  {(r['o'] + '. ') if r.get('o') else ''}{recortar(r.get('d') or r.get('a') or '')}"]
+    if r.get("pdf"):
+        lineas.append(f"  PDF: {r['pdf']}")
+    if r.get("url"):
+        lineas.append(f"  Ficha oficial: {r['url']}")
+    return "\n".join(lineas)
+
+
+def componer(res: list[dict], info: dict, contacto: str, prueba: bool = False) -> dict | None:
+    """Mensaje para Brevo (subject, htmlContent, textContent, n) o None si ninguna alerta tiene resultados."""
+    con = [x for x in res if x["hits"]]
+    if not con:
+        return None
+    siglas = info["siglas"]
+    desde = date.fromisoformat(info["desde"]) + timedelta(days=1)
+    hasta = date.fromisoformat(info["hasta"])
+    n = len({k for x in con for k, _, _ in x["hits"]})
+    asunto = (f"Resoluciones contractuales: {n} {'nueva' if n == 1 else 'nuevas'} para tus alertas "
+              f"({intervalo(desde, hasta)})")
+    if prueba:
+        asunto = "[Prueba] " + asunto
+
+    partes_html, partes_txt, quedan = [], [], TOPE_CORREO
+    for x in res:
+        a, hits = x["alerta"], x["hits"]
+        busca = describir(a, siglas)
+        partes_html.append(f'<h2 style="font-size:19px;line-height:1.3;margin:30px 0 4px;color:{AZUL}">'
+                           f'{html.escape(a.get("nombre") or "Alerta")}</h2>'
+                           f'<div style="font-size:12px;color:{GRIS};margin:0 0 12px">'
+                           + "<br>".join(html.escape(s) for s in busca) + "</div>")
+        partes_txt.append(f"\n== {a.get('nombre') or 'Alerta'} ==\n" + "\n".join(busca) + "\n")
+        if not hits:
+            partes_html.append(f'<p style="font-size:14px;color:{GRIS};margin:0">Nada nuevo esta semana.</p>')
+            partes_txt.append("Nada nuevo esta semana.")
+            continue
+        mostrar = hits[:max(0, min(TOPE_ALERTA, quedan))]
+        resto = len(hits) - len(mostrar)
+        quedan -= len(mostrar)
+        items = []
+        for k, r, e in mostrar:
+            aviso_tipo = bool(a.get("tipo")) and co.grupo_tipo(r.get("c")) is None
+            items.append(_resolucion_html(r, e, siglas, aviso_tipo))
+            partes_txt.append(_resolucion_texto(r, e, siglas, aviso_tipo))
+        if items:
+            partes_html.append('<ul style="padding-left:18px;margin:0">' + "".join(items) + "</ul>")
+        if resto:
+            enlace = url_buscador(q=a.get("q") or "", t=",".join(a.get("tribunales") or []))
+            partes_html.append(f'<p style="font-size:14px;margin:0">Y {resto} más. '
+                               f'<a href="{html.escape(enlace)}" style="color:{AZUL}">Consúltalas en el buscador</a>.</p>')
+            partes_txt.append(f"Y {resto} más: {enlace}")
+
+    pie = ("Piloto de las alertas de umerez.eu: este correo solo te llega a ti. "
+           "El buscador no es una fuente oficial: antes de citar una resolución, compruébala en la web del tribunal. "
+           "La marca «nueva en el índice» señala las resoluciones de más de 60 días que han llegado al índice esta semana.")
+    intro = (f"{n} {'resolución nueva' if n == 1 else 'resoluciones nuevas'} para tus alertas, "
+             f"incorporadas al índice {intervalo(desde, hasta)}.")
+    cuerpo = f"""<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{html.escape(asunto)}</title></head>
+<body style="margin:0;padding:0;background:#ffffff">
+<div style="max-width:640px;margin:0 auto;padding:28px 18px 36px;font-family:{FUENTE};font-size:15px;line-height:1.5;color:{TINTA}">
+<div style="font-size:20px;font-weight:700;margin:0 0 20px"><a href="https://umerez.eu" style="color:{TINTA};text-decoration:none">umerez.eu</a>
+<span style="font-weight:400;color:{GRIS};font-size:15px"> · alertas de resoluciones contractuales</span></div>
+<p style="margin:0 0 6px">{intro}</p>
+{''.join(partes_html)}
+<div style="margin-top:36px;padding-top:14px;border-top:1px solid #dddddd;font-size:12px;line-height:1.5;color:{GRIS}">
+{html.escape(pie)}<br>
+<a href="{BUSCADOR}" style="color:{GRIS}">Buscador de resoluciones</a> · Esteban Umerez ·
+<a href="mailto:{html.escape(contacto)}" style="color:{GRIS}">{html.escape(contacto)}</a></div>
+</div></body></html>"""
+    texto = (intro + "\n" + "\n".join(partes_txt)
+             + f"\n\n--\n{pie}\nBuscador: {BUSCADOR}\nEsteban Umerez · {contacto}\n")
+    return {"subject": asunto, "htmlContent": cuerpo, "textContent": texto, "n": n}
+
+
+# ---------------------------------------------------------------- envío
+
+def leer_env(ruta: Path) -> dict:
+    cfg = {}
+    for linea in ruta.read_text(encoding="utf-8").splitlines():
+        linea = linea.strip()
+        if linea and not linea.startswith("#") and "=" in linea:
+            k, v = linea.split("=", 1)
+            cfg[k.strip()] = v.strip().strip('"').strip("'")
+    return cfg
+
+
+def enviar_brevo(cfg: dict, destinatario: str, msg: dict) -> tuple[bool, str]:
+    cuerpo = {
+        "sender": {"name": cfg["FROM_NAME"], "email": cfg["FROM_EMAIL"]},
+        "to": [{"email": destinatario}],
+        "replyTo": {"email": cfg.get("REPLY_TO") or cfg["FROM_EMAIL"]},
+        "tags": ["alertas"],
+        "subject": msg["subject"], "htmlContent": msg["htmlContent"], "textContent": msg["textContent"],
+    }
+    req = urllib.request.Request("https://api.brevo.com/v3/smtp/email", data=json.dumps(cuerpo).encode("utf-8"),
+                                 headers={"api-key": cfg["BREVO_API_KEY"], "Accept": "application/json",
+                                          "Content-Type": "application/json", "User-Agent": UA},
+                                 method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return True, json.loads(r.read().decode("utf-8") or "{}").get("messageId", "")
+    except urllib.error.HTTPError as e:
+        return False, f"HTTP {e.code} {e.read().decode('utf-8', 'replace')[:300]}"
+    except Exception as e:  # red, DNS, timeout
+        return False, str(e)
+
+
+def log(msg: str) -> None:
+    linea = f"{datetime.now().isoformat(timespec='seconds')} {msg}"
+    print(linea)
+    LOG.parent.mkdir(exist_ok=True)
+    with open(LOG, "a", encoding="utf-8") as f:
+        f.write(linea + "\n")
+
+
+def guardar_enviados(enviados: dict) -> None:
+    os.umask(0o077)
+    ENVIADOS.write_text(json.dumps(enviados, indent=1, ensure_ascii=False), encoding="utf-8")
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--config", default=str(PILOTO))
+    ap.add_argument("--martes", help="último día de la semana (AAAA-MM-DD); por defecto, hoy")
+    ap.add_argument("--simular", metavar="RUTA.html", help="escribe el correo en un fichero; no envía")
+    ap.add_argument("--prueba", action="store_true", help="envía ya, con [Prueba] en el asunto, sin registrar")
+    args = ap.parse_args(argv)
+
+    piloto = json.loads(Path(args.config).read_text(encoding="utf-8"))
+    alertas = piloto["alertas"]
+    for a in alertas:
+        errores = co.validar(a)
+        if errores:
+            log(f"ERROR alerta «{a.get('nombre')}»: {' '.join(errores)}")
+            return 2
+    martes = date.fromisoformat(args.martes) if args.martes else date.today()
+    if not (args.simular or args.prueba or args.martes) and martes.weekday() != 1:
+        log(f"Hoy no es martes ({martes}); no se envía nada.")
+        return 0
+
+    enviados = json.loads(ENVIADOS.read_text(encoding="utf-8")) if ENVIADOS.exists() else {}
+    if not (args.simular or args.prueba) and martes.isoformat() in enviados:
+        log(f"La semana que acaba el {martes} ya se envió ({enviados[martes.isoformat()]}); nada que hacer.")
+        return 0
+
+    cfg = leer_env(NEWSLETTER)
+    faltan = [k for k in ("BREVO_API_KEY", "FROM_EMAIL", "FROM_NAME") if not cfg.get(k)]
+    if faltan:
+        log(f"ERROR: faltan en {NEWSLETTER}: {', '.join(faltan)}")
+        return 2
+
+    res, info = resultados(alertas, martes)
+    resumen = ", ".join(f"{x['alerta'].get('nombre')}: {len(x['hits'])}" for x in res)
+    if info["retenidas"]:
+        log(f"AVISO: {len(info['retenidas'])} resoluciones retenidas por el freno de antigüedad esta semana.")
+    msg = componer(res, info, cfg.get("REPLY_TO") or cfg["FROM_EMAIL"], prueba=args.prueba)
+
+    if args.simular:
+        Path(args.simular).write_text(msg["htmlContent"] if msg else "<p>Sin resultados: no se enviaría nada.</p>",
+                                      encoding="utf-8")
+        log(f"Simulación {info['desde']}→{info['hasta']}: {info['novedades']} novedades; {resumen}. HTML: {args.simular}")
+        return 0
+    if msg is None:
+        log(f"Semana {info['desde']}→{info['hasta']}: {info['novedades']} novedades, ninguna para las alertas; no se envía.")
+        if not args.prueba:
+            enviados[martes.isoformat()] = "sin resultados"
+            guardar_enviados(enviados)
+        return 0
+
+    ok, detalle = enviar_brevo(cfg, piloto["destinatario"], msg)
+    if not ok:
+        log(f"ERROR al enviar por Brevo: {detalle}")
+        return 1
+    log(f"Enviado{' (prueba)' if args.prueba else ''}: semana {info['desde']}→{info['hasta']}, {msg['n']} resoluciones "
+        f"({resumen}); Brevo {detalle}")
+    if not args.prueba:
+        enviados[martes.isoformat()] = datetime.now().isoformat(timespec="seconds")
+        guardar_enviados(enviados)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

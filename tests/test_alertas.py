@@ -126,5 +126,42 @@ class TestCoincidencia(unittest.TestCase):
         self.assertIn("«baja», también: baixa", lineas)
 
 
+class TestEnvio(unittest.TestCase):
+    """Composición del correo semanal (alertas/enviar.py), sin enviar nada."""
+
+    def setUp(self):
+        from alertas import enviar
+        self.env = enviar
+        self.info = {"desde": "2026-12-15", "hasta": "2026-12-22", "novedades": 0, "retenidas": [],
+                     "siglas": {"oarc": "OARC/KEAO", "madrid": "TACP Madrid"}}
+
+    def _r(self, i, t="oarc"):
+        return (f"{t}|resolucion|{i}/2026", {"t": t, "n": f"{i}/2026", "f": "2026-12-10", "d": "Objeto",
+                                             "pdf": "https://ejemplo/x.pdf"}, None)
+
+    def test_semana_de_miercoles_a_martes(self):
+        from datetime import date
+        self.assertEqual(self.env.semana(date(2026, 12, 22)), ("2026-12-15", "2026-12-22"))
+
+    def test_sin_resultados_no_hay_correo(self):
+        res = [{"alerta": {"nombre": "A", "tribunales": ["oarc"]}, "hits": []}]
+        self.assertIsNone(self.env.componer(res, self.info, "contacto@ejemplo.es"))
+
+    def test_topes_por_alerta_y_por_correo(self):
+        res = [{"alerta": {"nombre": "A", "tribunales": ["oarc"]}, "hits": [self._r(i) for i in range(20)]},
+               {"alerta": {"nombre": "B", "tribunales": ["madrid"]}, "hits": [self._r(i, "madrid") for i in range(20)]}]
+        msg = self.env.componer(res, self.info, "contacto@ejemplo.es")
+        self.assertEqual(msg["htmlContent"].count("<li "), 30)
+        self.assertIn("Y 5 más", msg["htmlContent"])
+        self.assertIn("40 nuevas", msg["subject"])
+        self.assertIn("del 16 al 22 de diciembre", msg["subject"])
+
+    def test_prueba_en_el_asunto(self):
+        res = [{"alerta": {"nombre": "A", "tribunales": ["oarc"]}, "hits": [self._r(1)]}]
+        msg = self.env.componer(res, self.info, "contacto@ejemplo.es", prueba=True)
+        self.assertTrue(msg["subject"].startswith("[Prueba] "))
+        self.assertIn("1 nueva para", msg["subject"])
+
+
 if __name__ == "__main__":
     unittest.main()

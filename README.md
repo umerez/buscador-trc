@@ -64,6 +64,18 @@ temas y el glosario castellano-catalán de las alertas, en `alertas/temas.json` 
 En la búsqueda por texto, los términos de hasta tres letras sin espacios (UTE, IVA, PPT) se buscan como palabra
 entera, en la página, en Streamlit y en las alertas.
 
+### Envío semanal (fase 2: piloto)
+
+`python3 -m alertas.enviar` reúne cada martes lo que entró en el índice desde el martes anterior (pasadas del
+miércoles al martes), aplica las alertas y envía un solo correo por Brevo; si no hay nada, no envía. En el piloto,
+las alertas y el destinatario están en `~/.config/buscador-trc/alertas-piloto.json`, fuera del repositorio; la clave
+de Brevo y el remitente se leen de la configuración de la newsletter (`~/.config/newsletter-umerez/config.env`). Los
+envíos hechos se anotan en `~/.config/buscador-trc/alertas-enviados.json` y el registro de cada ejecución, en
+`logs/alertas.log`. Opciones: `--simular RUTA.html` (no envía), `--prueba` (envía ya, sin anotar), `--martes AAAA-MM-DD`.
+
+Lo lanza launchd los martes a las 7:30 (`ops/com.umerez.buscador-trc-alertas.plist`, copiado a
+`~/Library/LaunchAgents/` y cargado con `launchctl load`).
+
 ## Tribunales
 
 | Tribunal | Id | Cobertura | Fuente |
