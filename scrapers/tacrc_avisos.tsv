@@ -1,5 +1,6 @@
 # Resoluciones del TACRC anunciadas en los avisos de novedades de hacienda.gob.es (scrapers/tacrc_avisos.py).
 # Columnas: nº de resolución según el aviso, fecha y hora de publicación, URL del PDF. Solo se añaden líneas.
+946/2026	2026-12-18T14:40	https://www.hacienda.gob.es/TACRC/Resoluciones/A%C3%B1o 2026/Recurso 0267-2026 VAL 47-2026 (Res 946) 04-06-2026.corregida.pdf
 1059/2026	2026-10-15T13:24	https://www.hacienda.gob.es/TACRC/Resoluciones/A%C3%B1o 2026/Recurso 0828-2026 (Res 1059) 19-06-2026.pdf
 1060/2026	2026-10-15T12:58	https://www.hacienda.gob.es/TACRC/Resoluciones/A%C3%B1o 2026/Recurso 0829-2026 (Res 1060) 19-06-2026.pdf
 1061/2026	2026-10-15T13:10	https://www.hacienda.gob.es/TACRC/Resoluciones/A%C3%B1o 2026/Recurso 0835-2026 VAL 143-2026 (Res 1061) 19-06-2026.pdf
@@ -19,3 +20,13 @@
 1847/2026	2026-11-27T13:26	https://www.hacienda.gob.es/TACRC/Resoluciones/A%C3%B1o 2026/Recurso 1163-2026 VAL 216-2026 (Res 1847) 19-11-2026.pdf
 1848/2026	2026-11-27T13:43	https://www.hacienda.gob.es/TACRC/Resoluciones/A%C3%B1o 2026/Recurso 1164-2026 VAL 217-2026 (Res 1848) 19-11-2026.pdf
 1849/2026	2026-11-27T13:47	https://www.hacienda.gob.es/TACRC/Resoluciones/A%C3%B1o 2026/Recurso 1167-2026 VAL 219-2026 (Res 1849) 19-11-2026.pdf
+1871/2026	2026-12-18T08:14	https://www.hacienda.gob.es/TACRC/Resoluciones/A%C3%B1o 2026/Recurso 1809-2026 VAL 335-2026 (Res 1871) 25-11-2026.pdf
+1872/2026	2026-12-18T08:19	https://www.hacienda.gob.es/TACRC/Resoluciones/A%C3%B1o 2026/Recurso 1815-2026 VAL 336 (Res. 1872) 25-11-2026.pdf
+1873/2026	2026-12-18T08:41	https://www.hacienda.gob.es/TACRC/Resoluciones/A%C3%B1o 2026/Recurso 1825-2026 (Res 1873) 25-11-2026.pdf
+1874/2026	2026-12-18T08:51	https://www.hacienda.gob.es/TACRC/Resoluciones/A%C3%B1o 2026/Recurso 1826-2026 VAL 338-2026 (Res 1874) 25-11-2026.pdf
+1875/2026	2026-12-18T09:03	https://www.hacienda.gob.es/TACRC/Resoluciones/A%C3%B1o 2026/Recurso 1106-2026 VAL 202-2026 (Res 1875) 26-11-2026.pdf
+1876/2026	2026-12-18T09:10	https://www.hacienda.gob.es/TACRC/Resoluciones/A%C3%B1o 2026/Recurso 1144-2026 (Res 1876) 26-11-2026.pdf
+1877/2026	2026-12-18T09:20	https://www.hacienda.gob.es/TACRC/Resoluciones/A%C3%B1o 2026/Recurso 1147-2026 VAL 212-2026 (Res 1877) 26-11-2026.pdf
+1878/2026	2026-12-18T09:41	https://www.hacienda.gob.es/TACRC/Resoluciones/A%C3%B1o 2026/Recurso 1177-2026 (Res 1878) 26-11-2026.pdf
+1943/2026	2026-12-18T09:56	https://www.hacienda.gob.es/TACRC/Resoluciones/A%C3%B1o 2026/Recurso 1262-2026 (Res 1943) 03-12-2026.pdf
+1946/2026	2026-12-18T10:01	https://www.hacienda.gob.es/TACRC/Resoluciones/A%C3%B1o 2026/Recurso 1297-2026 (Res 1946) 03-12-2026.pdf
