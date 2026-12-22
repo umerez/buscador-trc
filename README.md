@@ -56,6 +56,10 @@ borra nunca, así que una resolución que desaparece una noche y vuelve no cuent
 actualiza en dos pasos: antes de construir el índice da por visto lo que se haya commiteado a mano desde la última
 pasada, y después apunta lo que trae la pasada. Si se pierde o se estropea: `python3 -m alertas.entradas --reconstruir`.
 
+El buscador web lo usa en el filtro «Nuevas en el índice desde» (`?entrada=AAAA-MM-DD` en la dirección), que incluye
+también lo que entró a mano y no aplica las reglas de novedad de las alertas. Empieza el 12/10/2026: lo anterior es la
+carga inicial.
+
 Una pasada a mano que no se commitea antes de la nocturna se sube con ella y cuenta como nocturna: para que no
 avise, hay que commitearla. Las reglas de novedad (12 meses, freno, etiqueta) están en `alertas/reglas.py`; los
 temas y el glosario castellano-catalán de las alertas, en `alertas/temas.json` y `alertas/glosario.tsv`.

@@ -82,6 +82,7 @@ tbody tr:last-child td { border-bottom: 0; }
 td.trib { white-space: nowrap; font-weight: 600; }
 td.num { white-space: nowrap; }
 td.fecha { white-space: nowrap; font-variant-numeric: tabular-nums; }
+td.fecha small { display: block; color: var(--suave); }
 td.rec { white-space: nowrap; color: var(--suave); }
 td.sent { max-width: 160px; }
 td.desc { min-width: 280px; }

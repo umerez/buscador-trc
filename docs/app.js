@@ -84,6 +84,10 @@
     const porId = Object.fromEntries(meta.tribunales.map((t) => [t.id, t]));
     const ficheros = meta.tribunales.filter((t) => t.fichero);
     let cargados = 0;
+    // Fecha en que cada resolución apareció en el índice (alertas/entradas.py). Si falta, solo se pierde ese filtro.
+    const pedirEntradas = fetch("data/entradas.json", { cache: "no-cache" })
+      .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .catch((e) => { console.error("No se pudo cargar data/entradas.json", e); return null; });
     const partes = await Promise.all(ficheros.map(async (t) => {
       try {
         const datos = await (await fetch(t.fichero, { cache: "no-cache" })).json();
@@ -95,6 +99,8 @@
         return [];
       }
     }));
+    const entradas = await pedirEntradas;
+    if (!entradas) $("#entrada").disabled = true;
     const registros = [];
     for (const parte of partes) for (const r of parte) {
       r._a = anioDe(r.n);
@@ -102,6 +108,8 @@
       r._c = clasificar(r.s);
       r._h = norm([r.n, r.r, r.d, r.o, r.a, r.s, r.c, porId[r.t] && porId[r.t].siglas].filter(Boolean).join(" \u0001 "));
       r._rd = soloDigitos(r.r);
+      const e = entradas && entradas[`${r.t}|${r.k || "resolucion"}|${r.n}`];
+      r._e = e ? e[0] : "";
       registros.push(r);
     }
     estado.registros = registros;
@@ -153,13 +161,13 @@
     const t = [...document.querySelectorAll('#tribunales input[name="t"]:checked')].map((i) => i.value);
     return {
       q: $("#q").value.trim(), num: $("#num").value.trim(), rec: $("#rec").value.trim(),
-      anio: $("#anio").value, desde: $("#desde").value, hasta: $("#hasta").value, sentido: $("#sentido").value, t,
+      anio: $("#anio").value, desde: $("#desde").value, hasta: $("#hasta").value, entrada: $("#entrada").disabled ? "" : $("#entrada").value, sentido: $("#sentido").value, t,
     };
   }
 
   function escribirURL(f) {
     const p = new URLSearchParams();
-    for (const k of ["q", "num", "rec", "anio", "desde", "hasta", "sentido"]) if (f[k]) p.set(k, f[k]);
+    for (const k of ["q", "num", "rec", "anio", "desde", "hasta", "entrada", "sentido"]) if (f[k]) p.set(k, f[k]);
     const todos = document.querySelectorAll('#tribunales input[name="t"]:not(:disabled)').length;
     if (f.t.length && f.t.length < todos) p.set("t", f.t.join(","));
     const qs = p.toString();
@@ -168,7 +176,7 @@
 
   function leerURL() {
     const p = new URLSearchParams(location.search);
-    for (const k of ["q", "num", "rec", "anio", "desde", "hasta", "sentido"]) if (p.get(k)) $("#" + k).value = p.get(k);
+    for (const k of ["q", "num", "rec", "anio", "desde", "hasta", "entrada", "sentido"]) if (p.get(k)) $("#" + k).value = p.get(k);
     if (p.get("t")) {
       const set = new Set(p.get("t").split(","));
       document.querySelectorAll('#tribunales input[name="t"]').forEach((i) => { if (!i.disabled) i.checked = set.has(i.value); });
@@ -186,6 +194,7 @@
       if (anio && r._a !== anio) return false;
       if (f.desde && (!r.f || r.f < f.desde)) return false;
       if (f.hasta && (!r.f || r.f > f.hasta)) return false;
+      if (f.entrada && (!r._e || r._e < f.entrada)) return false;
       if (f.sentido && r._c !== f.sentido) return false;
       if (numF) {
         if (numF.texto) { if (!norm(r.n).includes(numF.texto)) return false; }
@@ -227,7 +236,7 @@
     $("#cuerpo").innerHTML = "";
     mostrarMas(f);
     const n = estado.filtrados.length;
-    const hayFiltro = f.q || f.num || f.rec || f.anio || f.desde || f.hasta || f.sentido;
+    const hayFiltro = f.q || f.num || f.rec || f.anio || f.desde || f.hasta || f.entrada || f.sentido;
     $("#resumen").textContent = n === 0 ? "Ninguna resolución coincide." : `${n.toLocaleString("es-ES")} resoluciones` + (hayFiltro ? "" : " (las más recientes primero)");
     pintarEnlacesOficiales(f);
     const aviso = $("#aviso-tacrc");
@@ -243,7 +252,7 @@
     const re = regexResaltado(terminos(f.q));
     const porId = Object.fromEntries(estado.meta.tribunales.map((t) => [t.id, t]));
     const trozo = estado.filtrados.slice(estado.mostrados, estado.mostrados + PAGINA);
-    const html = trozo.map((r) => fila(r, porId[r.t], re)).join("");
+    const html = trozo.map((r) => fila(r, porId[r.t], re, !!f.entrada)).join("");
     if (estado.mostrados === 0 && !trozo.length) {
       $("#cuerpo").innerHTML = '<tr class="vacio"><td colspan="7">Sin resultados. Pruebe con menos filtros o busque en las webs oficiales (abajo).</td></tr>';
     } else {
@@ -254,7 +263,7 @@
   }
 
   const CLASE_DOC = { acuerdo: "Acuerdo", cautelar: "cautelar / desistimiento", rectificacion: "Rectificación", incidente: "Incidente de ejecución" };
-  function fila(r, trib, re) {
+  function fila(r, trib, re, conEntrada) {
     let doc = trib ? trib.documento : "Resolución";
     if (r.k === "acuerdo") doc = "Acuerdo";
     if (r.k === "cautelar" || r.k === "rectificacion" || r.k === "incidente") doc = "Resolución";
@@ -268,7 +277,7 @@
     return `<tr>
       <td class="trib" title="${esc(trib ? trib.nombre : r.t)}">${esc(trib ? trib.siglas : r.t)}</td>
       <td class="num">${doc} ${resaltar(r.n, re)}${clase}</td>
-      <td class="fecha">${fechaES(r.f)}</td>
+      <td class="fecha">${fechaES(r.f)}${conEntrada ? `<small title="Día en que apareció en este índice">índice: ${fechaES(r._e)}</small>` : ""}</td>
       <td class="rec">${resaltar(r.r || "", re)}</td>
       <td class="sent">${sent}</td>
       <td class="desc">${r.o ? `<span class="org">${resaltar(r.o, re)}</span>` : ""}<span class="obj">${resaltar(r.d || "", re)}</span>${extra ? `<span class="extra">${resaltar(extra, re)}</span>` : ""}</td>
@@ -339,7 +348,7 @@
 
   // ------------------------------------------------------------ eventos
   $("#filtros").addEventListener("submit", (e) => { e.preventDefault(); buscar(); });
-  for (const id of ["anio", "sentido", "desde", "hasta"]) $("#" + id).addEventListener("change", buscar);
+  for (const id of ["anio", "sentido", "desde", "hasta", "entrada"]) $("#" + id).addEventListener("change", buscar);
   $("#tribunales").addEventListener("change", buscar);
   $("#q").addEventListener("input", debounce(buscar, 250));
   $("#num").addEventListener("input", debounce(buscar, 250));
@@ -347,7 +356,7 @@
   $("#todos").addEventListener("click", () => { document.querySelectorAll('#tribunales input:not(:disabled)').forEach((i) => (i.checked = true)); buscar(); });
   $("#ninguno").addEventListener("click", () => { document.querySelectorAll('#tribunales input').forEach((i) => (i.checked = false)); buscar(); });
   $("#limpiar").addEventListener("click", () => {
-    for (const id of ["q", "num", "rec", "anio", "desde", "hasta", "sentido"]) $("#" + id).value = "";
+    for (const id of ["q", "num", "rec", "anio", "desde", "hasta", "entrada", "sentido"]) $("#" + id).value = "";
     document.querySelectorAll('#tribunales input:not(:disabled)').forEach((i) => (i.checked = true));
     buscar();
   });
