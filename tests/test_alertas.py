@@ -163,6 +163,107 @@ class TestEnvio(unittest.TestCase):
         self.assertIn("1 nueva para", msg["subject"])
 
 
+class TestEnvioSupabase(unittest.TestCase):
+    """Fase 4: personas de Supabase, pie con enlaces, baja en un clic, registro y cupo (sin red)."""
+
+    def setUp(self):
+        from alertas import enviar
+        self.env = enviar
+        self.guardado = {k: getattr(enviar, k) for k in ("Supabase", "leer_env", "novedades_semana",
+                                                          "enviar_brevo", "log")}
+        r = {"t": "oarc", "n": "1/2026", "f": "2026-12-10", "d": "Modificación del contrato de limpieza"}
+        self.info = {"desde": "2026-12-15", "hasta": "2026-12-22", "novedades": 1, "retenidas": [],
+                     "siglas": {"oarc": "OARC/KEAO"}, "lista": [("oarc|resolucion|1/2026", r, None,
+                                                                   "1/2026 modificacion del contrato de limpieza")]}
+        self.cfg = {"SUPABASE_URL": "https://x.supabase.co", "SUPABASE_SECRET_KEY": "k", "BREVO_API_KEY": "b",
+                    "FROM_EMAIL": "de@ejemplo.es", "FROM_NAME": "De", "SITE_URL": "https://umerez.eu",
+                    "TOPE_DIARIO": "280"}
+        self.enviados, self.registro, self.lineas = [], {}, []
+        prueba = self
+
+        class Falso:
+            def __init__(self, *a):
+                pass
+
+            def select(self, tabla, **params):
+                if tabla == "alertas_personas" and "token" in params.get("select", ""):
+                    return [{"id": "p1", "email": "ana@ejemplo.es", "token": "t-1",
+                             "alertas_alertas": [{"id": 1, "nombre": "Mod", "tema": None, "q": "modificación",
+                                                  "tribunales": None, "sentido": [], "tipo": None}]},
+                            {"id": "p2", "email": "bea@ejemplo.es", "token": "t-2",
+                             "alertas_alertas": [{"id": 2, "nombre": "Nada", "tema": None, "q": "solvencia",
+                                                  "tribunales": [], "sentido": [], "tipo": []}]}]
+                if tabla == "alertas_envios" and "semana" in params:
+                    return [{"persona_id": k[0]} for k, v in prueba.registro.items() if not v.get("error")]
+                if tabla == "envios":
+                    return [{}] * prueba.newsletter_24h
+                return []
+
+            def upsert(self, tabla, fila):
+                prueba.registro[(fila["persona_id"], fila["semana"])] = fila
+
+        self.newsletter_24h = 0
+        enviar.Supabase = Falso
+        enviar.leer_env = lambda ruta: dict(self.cfg)
+        enviar.novedades_semana = lambda martes: self.info
+        enviar.enviar_brevo = lambda cfg, a, msg, baja=None: (self.enviados.append((a, msg, baja)) or True, "<id>")
+        enviar.log = self.lineas.append
+
+    def tearDown(self):
+        for k, v in self.guardado.items():
+            setattr(self.env, k, v)
+
+    def test_un_correo_por_persona_con_resultados_y_registro(self):
+        self.assertEqual(self.env.main(["--martes", "2026-12-22"]), 0)
+        self.assertEqual([a for a, _, _ in self.enviados], ["ana@ejemplo.es"])
+        _, msg, baja = self.enviados[0]
+        self.assertEqual(baja, "https://x.supabase.co/functions/v1/alertas/baja?g=t-1")
+        self.assertIn("https://umerez.eu/alertas/?g=t-1", msg["htmlContent"])
+        self.assertIn("Darme de baja", msg["htmlContent"])
+        self.assertIn("Darme de baja: https://x.supabase.co/functions/v1/alertas/baja?g=t-1", msg["textContent"])
+        self.assertEqual(self.registro[("p1", "2026-12-22")]["id_mensaje"], "<id>")
+        self.assertFalse(any("ana@ejemplo.es" in l for l in self.lineas), "el registro no lleva direcciones enteras")
+        # Segunda pasada: no repite.
+        self.env.main(["--martes", "2026-12-22"])
+        self.assertEqual(len(self.enviados), 1)
+
+    def test_cupo_de_brevo(self):
+        self.newsletter_24h = 280 - self.env.RESERVA  # sin hueco
+        self.env.main(["--martes", "2026-12-22"])
+        self.assertEqual(self.enviados, [])
+        self.assertTrue(any("AVISO: cupo de Brevo" in l for l in self.lineas))
+        self.assertEqual(self.registro, {})
+
+    def test_simular_y_prueba_no_registran(self):
+        import tempfile, os
+        with tempfile.TemporaryDirectory() as d:
+            self.env.main(["--martes", "2026-12-22", "--simular", os.path.join(d, "s.html")])
+        self.env.main(["--prueba", "--solo", "ana@ejemplo.es"])
+        self.assertEqual(self.registro, {})
+        self.assertTrue(self.enviados[0][1]["subject"].startswith("[Prueba] "))
+
+    def test_cabeceras_de_baja_en_un_clic(self):
+        from unittest import mock
+        enviar_brevo = self.guardado["enviar_brevo"]
+        visto = {}
+
+        class Resp:
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def read(self): return b'{"messageId": "<m>"}'
+
+        def falso(req, timeout=None):
+            import json as j
+            visto.update(j.loads(req.data))
+            return Resp()
+        with mock.patch("urllib.request.urlopen", falso):
+            ok, _ = enviar_brevo(self.cfg, "ana@ejemplo.es", {"subject": "s", "htmlContent": "h", "textContent": "t"},
+                                 baja="https://x/baja?g=t-1")
+        self.assertTrue(ok)
+        self.assertEqual(visto["headers"], {"List-Unsubscribe": "<https://x/baja?g=t-1>",
+                                            "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"})
+
+
 class TestVocabulario(unittest.TestCase):
     def test_vocabulario_publicado_al_dia(self):
         from alertas import vocabulario

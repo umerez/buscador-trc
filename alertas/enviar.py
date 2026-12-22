@@ -1,26 +1,25 @@
-"""Envío semanal de las alertas por correo. Fase 2: piloto con alertas definidas en un fichero local.
+"""Envío semanal de las alertas por correo. Fase 4: personas y alertas en Supabase.
 
 Cada martes reúne las resoluciones que entraron en el índice desde el martes anterior (pasadas nocturnas del
-miércoles al martes, reglas de alertas/reglas.py), aplica las alertas de cada persona y envía un solo correo por
-Brevo. Si ninguna alerta tiene resultados, no envía nada.
+miércoles al martes, reglas de alertas/reglas.py), aplica las alertas de cada persona confirmada y le envía un
+solo correo por Brevo, con su enlace de gestión y su enlace de baja (también «en un clic», RFC 8058). Quien no
+tiene resultados no recibe nada.
 
-En la fase 2 las alertas y el destinatario viven en un fichero local que no se sube al repositorio
-(por defecto ~/.config/buscador-trc/alertas-piloto.json):
+Personas y alertas viven en el proyecto de Supabase de la newsletter (tablas alertas_personas y alertas_alertas,
+función «alertas»); cada envío se anota en alertas_envios (persona, martes), así que lanzar el script dos veces no
+repite nada y una segunda pasada solo manda lo que faltó. Antes de enviar cuenta lo que ha salido por Brevo en las
+últimas 24 horas (newsletter, confirmaciones y alertas) y no pasa de TOPE_DIARIO menos una reserva para las
+confirmaciones del día; lo que no quepa se queda pendiente y se avisa en el registro.
 
-    {"destinatario": "...",
-     "alertas": [{"nombre": "...", "tema": "solvencia"},
-                 {"nombre": "...", "q": "modificación", "tribunales": ["oarc"], "sentido": [...], "tipo": [...]}]}
+Todo se lee de la configuración de la newsletter (~/.config/newsletter-umerez/config.env): SUPABASE_URL,
+SUPABASE_SECRET_KEY, BREVO_API_KEY, FROM_EMAIL, FROM_NAME, REPLY_TO, SITE_URL y TOPE_DIARIO.
 
-La clave de Brevo, el remitente y la dirección de contacto del pie se leen de la configuración de la newsletter
-(~/.config/newsletter-umerez/config.env: BREVO_API_KEY, FROM_EMAIL, FROM_NAME, REPLY_TO).
-
-    python3 -m alertas.enviar                      envío del martes de hoy (solo si hoy es martes y no se ha enviado)
-    python3 -m alertas.enviar --simular RUTA.html  escribe el correo en RUTA.html, sin enviar ni registrar
-    python3 -m alertas.enviar --prueba             envía ya, cualquier día, con «[Prueba]» en el asunto, sin registrar
-    python3 -m alertas.enviar --martes AAAA-MM-DD  calcula la semana que acaba ese martes
-
-Los envíos hechos se anotan en ~/.config/buscador-trc/alertas-enviados.json para no repetirlos si launchd lanza el
-script dos veces (por ejemplo, al despertar Yoda).
+    python3 -m alertas.enviar                      envío del martes de hoy (solo si hoy es martes)
+    python3 -m alertas.enviar --simular RUTA.html  escribe los correos en RUTA.html, sin enviar ni registrar
+    python3 -m alertas.enviar --solo CORREO        limita el envío (o la simulación) a esa persona
+    python3 -m alertas.enviar --prueba --solo CORREO
+                                                   envía ya, cualquier día, con «[Prueba]» en el asunto, sin registrar
+    python3 -m alertas.enviar --martes AAAA-MM-DD  calcula (y envía) la semana que acaba ese martes
 """
 from __future__ import annotations
 
@@ -32,7 +31,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from . import coincidencia as co
@@ -41,9 +40,7 @@ from . import reglas
 
 TOPE_ALERTA, TOPE_CORREO = 15, 30
 BUSCADOR = "https://umerez.github.io/buscador-trc/"
-CONFIG = Path.home() / ".config" / "buscador-trc"
-PILOTO = CONFIG / "alertas-piloto.json"
-ENVIADOS = CONFIG / "alertas-enviados.json"
+RESERVA = 20  # correos que se dejan libres en las 24 horas para confirmaciones y enlaces
 NEWSLETTER = Path.home() / ".config" / "newsletter-umerez" / "config.env"
 LOG = en.RAIZ / "logs" / "alertas.log"
 UA = "buscador-trc-alertas/1.0"
@@ -116,22 +113,43 @@ def semana(martes: date) -> tuple[str, str]:
     return (martes - timedelta(days=7)).isoformat(), martes.isoformat()
 
 
-def resultados(alertas: list[dict], martes: date) -> tuple[list[dict], dict]:
+def novedades_semana(martes: date) -> dict:
+    """Novedades de la semana que acaba ese martes, con su texto buscable ya calculado."""
     registro = en.cargar()
     registros = en.registros_de_ficheros()
     meta = json.loads((en.DATOS / "meta.json").read_text(encoding="utf-8"))
     siglas = {t["id"]: t.get("siglas", t["id"]) for t in meta["tribunales"]}
     desde, hasta = semana(martes)
     sel = reglas.seleccionar(registro, registros, desde, hasta)
+    nov = [(k, r, e, co.texto_buscable(r, siglas.get(r["t"], ""))) for k, r, e in sel["novedades"]]
+    return {"desde": desde, "hasta": hasta, "novedades": len(nov), "retenidas": sel["retenidas"],
+            "siglas": siglas, "lista": nov}
+
+
+def aplicar(alertas: list[dict], info: dict) -> list[dict]:
     out = []
     for a in alertas:
-        hits = [(k, r, e) for k, r, e in sel["novedades"]
-                if co.coincide(a, r, co.texto_buscable(r, siglas.get(r["t"], "")))]
+        hits = [(k, r, e) for k, r, e, h in info["lista"] if co.coincide(a, r, h)]
         hits.sort(key=lambda x: (x[1].get("f") or "", x[1]["t"], x[0]), reverse=True)
         out.append({"alerta": a, "hits": hits})
-    info = {"desde": desde, "hasta": hasta, "novedades": len(sel["novedades"]), "retenidas": sel["retenidas"],
-            "siglas": siglas}
-    return out, info
+    return out
+
+
+def resultados(alertas: list[dict], martes: date) -> tuple[list[dict], dict]:
+    info = novedades_semana(martes)
+    return aplicar(alertas, info), info
+
+
+def limpiar_alerta(a: dict) -> dict:
+    """Fila de alertas_alertas → dict de alertas/coincidencia.py (sin nulos)."""
+    return {"nombre": a.get("nombre") or "Alerta", "tema": a.get("tema") or None, "q": a.get("q") or "",
+            "tribunales": a.get("tribunales") or [], "sentido": a.get("sentido") or [], "tipo": a.get("tipo") or []}
+
+
+def ocultar(email: str) -> str:
+    """«pe***@ejemplo.es», para el registro (igual que la página de gestión)."""
+    u, _, d = email.partition("@")
+    return f"{u[:2]}***@{d}"
 
 
 # ---------------------------------------------------------------- composición
@@ -171,8 +189,10 @@ def _resolucion_texto(r: dict, etiqueta: str | None, siglas: dict, aviso_tipo: b
     return "\n".join(lineas)
 
 
-def componer(res: list[dict], info: dict, contacto: str, prueba: bool = False) -> dict | None:
-    """Mensaje para Brevo (subject, htmlContent, textContent, n) o None si ninguna alerta tiene resultados."""
+def componer(res: list[dict], info: dict, contacto: str, prueba: bool = False,
+             enlaces: dict | None = None) -> dict | None:
+    """Mensaje para Brevo (subject, htmlContent, textContent, n) o None si ninguna alerta tiene resultados.
+    `enlaces`: {"gestion": URL, "baja": URL} de la persona, para el pie."""
     con = [x for x in res if x["hits"]]
     if not con:
         return None
@@ -214,9 +234,15 @@ def componer(res: list[dict], info: dict, contacto: str, prueba: bool = False) -
                                f'<a href="{html.escape(enlace)}" style="color:{AZUL}">Consúltalas en el buscador</a>.</p>')
             partes_txt.append(f"Y {resto} más: {enlace}")
 
-    pie = ("Piloto de las alertas de umerez.eu: este correo solo te llega a ti. "
+    pie = ("Recibes este correo porque te suscribiste a las alertas de resoluciones contractuales de umerez.eu. "
            "El buscador no es una fuente oficial: antes de citar una resolución, compruébala en la web del tribunal. "
            "La marca «nueva en el índice» señala las resoluciones de más de 60 días que han llegado al índice esta semana.")
+    if enlaces:
+        gestion_html = (f'<br><a href="{html.escape(enlaces["gestion"])}" style="color:{AZUL}">Cambiar mis alertas</a> · '
+                        f'<a href="{html.escape(enlaces["baja"])}" style="color:{AZUL}">Darme de baja</a>')
+        gestion_txt = f"\nCambiar mis alertas: {enlaces['gestion']}\nDarme de baja: {enlaces['baja']}"
+    else:
+        gestion_html = gestion_txt = ""
     intro = (f"{n} {'resolución nueva' if n == 1 else 'resoluciones nuevas'} para tus alertas, "
              f"incorporadas al índice {intervalo(desde, hasta)}.")
     cuerpo = f"""<!doctype html>
@@ -229,12 +255,12 @@ def componer(res: list[dict], info: dict, contacto: str, prueba: bool = False) -
 <p style="margin:0 0 6px">{intro}</p>
 {''.join(partes_html)}
 <div style="margin-top:36px;padding-top:14px;border-top:1px solid #dddddd;font-size:12px;line-height:1.5;color:{GRIS}">
-{html.escape(pie)}<br>
+{html.escape(pie)}{gestion_html}<br>
 <a href="{BUSCADOR}" style="color:{GRIS}">Buscador de resoluciones</a> · Esteban Umerez ·
 <a href="mailto:{html.escape(contacto)}" style="color:{GRIS}">{html.escape(contacto)}</a></div>
 </div></body></html>"""
     texto = (intro + "\n" + "\n".join(partes_txt)
-             + f"\n\n--\n{pie}\nBuscador: {BUSCADOR}\nEsteban Umerez · {contacto}\n")
+             + f"\n\n--\n{pie}{gestion_txt}\nBuscador: {BUSCADOR}\nEsteban Umerez · {contacto}\n")
     return {"subject": asunto, "htmlContent": cuerpo, "textContent": texto, "n": n}
 
 
@@ -250,7 +276,7 @@ def leer_env(ruta: Path) -> dict:
     return cfg
 
 
-def enviar_brevo(cfg: dict, destinatario: str, msg: dict) -> tuple[bool, str]:
+def enviar_brevo(cfg: dict, destinatario: str, msg: dict, baja: str | None = None) -> tuple[bool, str]:
     cuerpo = {
         "sender": {"name": cfg["FROM_NAME"], "email": cfg["FROM_EMAIL"]},
         "to": [{"email": destinatario}],
@@ -258,6 +284,8 @@ def enviar_brevo(cfg: dict, destinatario: str, msg: dict) -> tuple[bool, str]:
         "tags": ["alertas"],
         "subject": msg["subject"], "htmlContent": msg["htmlContent"], "textContent": msg["textContent"],
     }
+    if baja:  # baja en un clic (RFC 8058): Gmail y Apple Mail hacen POST a esta dirección
+        cuerpo["headers"] = {"List-Unsubscribe": f"<{baja}>", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"}
     req = urllib.request.Request("https://api.brevo.com/v3/smtp/email", data=json.dumps(cuerpo).encode("utf-8"),
                                  headers={"api-key": cfg["BREVO_API_KEY"], "Accept": "application/json",
                                           "Content-Type": "application/json", "User-Agent": UA},
@@ -279,70 +307,164 @@ def log(msg: str) -> None:
         f.write(linea + "\n")
 
 
-def guardar_enviados(enviados: dict) -> None:
-    os.umask(0o077)
-    ENVIADOS.write_text(json.dumps(enviados, indent=1, ensure_ascii=False), encoding="utf-8")
+class Supabase:
+    """Lo justo de la API REST de Supabase (PostgREST) con la clave secreta de la newsletter."""
+
+    def __init__(self, url: str, clave: str):
+        self.base = url.rstrip("/") + "/rest/v1/"
+        self.cab = {"apikey": clave, "Authorization": f"Bearer {clave}", "Accept": "application/json",
+                    "Content-Type": "application/json", "User-Agent": UA}
+
+    def _pedir(self, metodo: str, tabla: str, params: dict | None = None, cuerpo=None, prefer: str = ""):
+        url = self.base + tabla + ("?" + urllib.parse.urlencode(params) if params else "")
+        cab = dict(self.cab, **({"Prefer": prefer} if prefer else {}))
+        datos = json.dumps(cuerpo).encode("utf-8") if cuerpo is not None else None
+        with urllib.request.urlopen(urllib.request.Request(url, data=datos, headers=cab, method=metodo),
+                                    timeout=30) as r:
+            texto = r.read().decode("utf-8")
+            return json.loads(texto) if texto else None
+
+    def select(self, tabla: str, **params) -> list:
+        return self._pedir("GET", tabla, params)
+
+    def upsert(self, tabla: str, fila: dict) -> None:
+        self._pedir("POST", tabla, cuerpo=fila, prefer="return=minimal,resolution=merge-duplicates")
+
+
+def hace_24h() -> str:
+    # Sin «+00:00»: el «+» de las fechas mal codificado ya dio un disgusto en la newsletter.
+    return (datetime.now(timezone.utc) - timedelta(hours=24)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def enviados_24h(sb: Supabase) -> dict:
+    """Correos que han salido por Brevo en las últimas 24 horas, por tipo (para no pasar del cupo diario)."""
+    desde = hace_24h()
+    return {
+        "newsletter": len(sb.select("envios", select="suscriptor_id", enviado_en=f"gte.{desde}", error="is.null")),
+        "alertas": len(sb.select("alertas_envios", select="persona_id", enviado_en=f"gte.{desde}", error="is.null")),
+        "confirmaciones": len(sb.select("suscriptores", select="id", confirmacion_enviada_en=f"gte.{desde}"))
+        + sum(p.get("correos_dia") or 0 for p in
+              sb.select("alertas_personas", select="correos_dia", correo_enviado_en=f"gte.{desde}")),
+    }
+
+
+def personas(sb: Supabase, solo: str | None = None) -> list[dict]:
+    params = {"select": "id,email,token,alertas_alertas(id,nombre,tema,q,tribunales,sentido,tipo)",
+              "estado": "eq.confirmado", "order": "confirmado_en.asc"}
+    if solo:
+        params["email"] = f"eq.{solo.strip().lower()}"
+    out = sb.select("alertas_personas", **params)
+    for p in out:
+        p["alertas"] = [limpiar_alerta(a) for a in sorted(p.pop("alertas_alertas") or [], key=lambda a: a["id"])]
+    return out
+
+
+def enlaces_de(cfg: dict, token: str) -> dict:
+    sitio = (cfg.get("SITE_URL") or "https://umerez.eu").rstrip("/")
+    funcion = cfg["SUPABASE_URL"].rstrip("/") + "/functions/v1/alertas"
+    return {"gestion": f"{sitio}/alertas/?g={token}", "baja": f"{funcion}/baja?g={token}"}
 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--config", default=str(PILOTO))
     ap.add_argument("--martes", help="último día de la semana (AAAA-MM-DD); por defecto, hoy")
-    ap.add_argument("--simular", metavar="RUTA.html", help="escribe el correo en un fichero; no envía")
+    ap.add_argument("--simular", metavar="RUTA.html", help="escribe los correos en un fichero; no envía")
+    ap.add_argument("--solo", metavar="CORREO", help="solo esta persona")
     ap.add_argument("--prueba", action="store_true", help="envía ya, con [Prueba] en el asunto, sin registrar")
     args = ap.parse_args(argv)
+    if args.prueba and not args.solo:
+        ap.error("--prueba necesita --solo CORREO")
 
-    piloto = json.loads(Path(args.config).read_text(encoding="utf-8"))
-    alertas = piloto["alertas"]
-    for a in alertas:
-        errores = co.validar(a)
-        if errores:
-            log(f"ERROR alerta «{a.get('nombre')}»: {' '.join(errores)}")
-            return 2
     martes = date.fromisoformat(args.martes) if args.martes else date.today()
     if not (args.simular or args.prueba or args.martes) and martes.weekday() != 1:
         log(f"Hoy no es martes ({martes}); no se envía nada.")
         return 0
 
-    enviados = json.loads(ENVIADOS.read_text(encoding="utf-8")) if ENVIADOS.exists() else {}
-    if not (args.simular or args.prueba) and martes.isoformat() in enviados:
-        log(f"La semana que acaba el {martes} ya se envió ({enviados[martes.isoformat()]}); nada que hacer.")
-        return 0
-
     cfg = leer_env(NEWSLETTER)
-    faltan = [k for k in ("BREVO_API_KEY", "FROM_EMAIL", "FROM_NAME") if not cfg.get(k)]
+    faltan = [k for k in ("SUPABASE_URL", "SUPABASE_SECRET_KEY", "BREVO_API_KEY", "FROM_EMAIL", "FROM_NAME")
+              if not cfg.get(k)]
     if faltan:
         log(f"ERROR: faltan en {NEWSLETTER}: {', '.join(faltan)}")
         return 2
+    sb = Supabase(cfg["SUPABASE_URL"], cfg["SUPABASE_SECRET_KEY"])
+    contacto = cfg.get("REPLY_TO") or cfg["FROM_EMAIL"]
+    registrar = not (args.simular or args.prueba)
 
-    res, info = resultados(alertas, martes)
-    resumen = ", ".join(f"{x['alerta'].get('nombre')}: {len(x['hits'])}" for x in res)
+    try:
+        gente = personas(sb, args.solo)
+        hechos = set() if not registrar else {
+            f["persona_id"] for f in sb.select("alertas_envios", select="persona_id",
+                                               semana=f"eq.{martes.isoformat()}", error="is.null")}
+    except Exception as e:
+        log(f"ERROR al leer Supabase: {e}")
+        return 1
+
+    info = novedades_semana(martes)
     if info["retenidas"]:
         log(f"AVISO: {len(info['retenidas'])} resoluciones retenidas por el freno de antigüedad esta semana.")
-    msg = componer(res, info, cfg.get("REPLY_TO") or cfg["FROM_EMAIL"], prueba=args.prueba)
+
+    correos = []  # (persona, mensaje, resumen)
+    for p in gente:
+        if p["id"] in hechos:
+            continue
+        validas = []
+        for a in p["alertas"]:
+            errores = co.validar(a)
+            if errores:
+                log(f"AVISO: alerta «{a['nombre']}» de {ocultar(p['email'])} no válida ({' '.join(errores)}); se omite.")
+            else:
+                validas.append(a)
+        res = aplicar(validas, info)
+        msg = componer(res, info, contacto, prueba=args.prueba, enlaces=enlaces_de(cfg, p["token"]))
+        if msg:
+            correos.append((p, msg, ", ".join(f"{x['alerta']['nombre']}: {len(x['hits'])}" for x in res)))
+
+    cab = (f"semana {info['desde']}→{info['hasta']}: {info['novedades']} novedades, {len(gente)} personas"
+           f"{' (ya hechas: ' + str(len(hechos)) + ')' if hechos else ''}, {len(correos)} con resultados")
 
     if args.simular:
-        Path(args.simular).write_text(msg["htmlContent"] if msg else "<p>Sin resultados: no se enviaría nada.</p>",
+        bloques = [f'<p style="font-family:sans-serif;background:#eee;padding:6px">Para {html.escape(ocultar(p["email"]))}'
+                   f' · {html.escape(m["subject"])}</p>{m["htmlContent"]}' for p, m, _ in correos]
+        Path(args.simular).write_text("<hr>".join(bloques) or "<p>Sin resultados: no se enviaría nada.</p>",
                                       encoding="utf-8")
-        log(f"Simulación {info['desde']}→{info['hasta']}: {info['novedades']} novedades; {resumen}. HTML: {args.simular}")
+        log(f"Simulación {cab}. HTML: {args.simular}")
         return 0
-    if msg is None:
-        log(f"Semana {info['desde']}→{info['hasta']}: {info['novedades']} novedades, ninguna para las alertas; no se envía.")
-        if not args.prueba:
-            enviados[martes.isoformat()] = "sin resultados"
-            guardar_enviados(enviados)
+    if not correos:
+        log(f"Envío {cab}; nada que enviar.")
         return 0
 
-    ok, detalle = enviar_brevo(cfg, piloto["destinatario"], msg)
-    if not ok:
-        log(f"ERROR al enviar por Brevo: {detalle}")
+    try:
+        cuenta = enviados_24h(sb)
+    except Exception as e:
+        log(f"ERROR al contar los envíos de las últimas 24 horas: {e}")
         return 1
-    log(f"Enviado{' (prueba)' if args.prueba else ''}: semana {info['desde']}→{info['hasta']}, {msg['n']} resoluciones "
-        f"({resumen}); Brevo {detalle}")
-    if not args.prueba:
-        enviados[martes.isoformat()] = datetime.now().isoformat(timespec="seconds")
-        guardar_enviados(enviados)
-    return 0
+    hueco = int(cfg.get("TOPE_DIARIO") or 280) - sum(cuenta.values()) - RESERVA
+    if hueco < len(correos):
+        log(f"AVISO: cupo de Brevo ({cuenta}, tope {cfg.get('TOPE_DIARIO') or 280}, reserva {RESERVA}): "
+            f"caben {max(hueco, 0)} de {len(correos)} correos; el resto queda pendiente "
+            f"(python3 -m alertas.enviar --martes {martes.isoformat()} cuando haya cupo).")
+        correos = correos[:max(hueco, 0)]
+
+    fallos = 0
+    for p, msg, resumen in correos:
+        enl = enlaces_de(cfg, p["token"])
+        ok, detalle = enviar_brevo(cfg, p["email"], msg, baja=enl["baja"])
+        if registrar:
+            try:
+                sb.upsert("alertas_envios", {"persona_id": p["id"], "semana": martes.isoformat(),
+                                             "enviado_en": datetime.now(timezone.utc).isoformat(),
+                                             "resoluciones": msg["n"], "id_mensaje": detalle if ok else None,
+                                             "error": None if ok else detalle[:500]})
+            except Exception as e:
+                log(f"ERROR al anotar el envío a {ocultar(p['email'])}: {e}")
+        if ok:
+            log(f"Enviado{' (prueba)' if args.prueba else ''} a {ocultar(p['email'])}: {msg['n']} resoluciones "
+                f"({resumen}); Brevo {detalle}")
+        else:
+            fallos += 1
+            log(f"ERROR al enviar a {ocultar(p['email'])} por Brevo: {detalle}")
+    log(f"Envío {cab}; enviados {len(correos) - fallos}, fallidos {fallos}.")
+    return 1 if fallos else 0
 
 
 if __name__ == "__main__":

@@ -64,14 +64,18 @@ temas y el glosario castellano-catalán de las alertas, en `alertas/temas.json` 
 En la búsqueda por texto, los términos de hasta tres letras sin espacios (UTE, IVA, PPT) se buscan como palabra
 entera, en la página, en Streamlit y en las alertas.
 
-### Envío semanal (fase 2: piloto)
+### Envío semanal (fase 4)
 
 `python3 -m alertas.enviar` reúne cada martes lo que entró en el índice desde el martes anterior (pasadas del
-miércoles al martes), aplica las alertas y envía un solo correo por Brevo; si no hay nada, no envía. En el piloto,
-las alertas y el destinatario están en `~/.config/buscador-trc/alertas-piloto.json`, fuera del repositorio; la clave
-de Brevo y el remitente se leen de la configuración de la newsletter (`~/.config/newsletter-umerez/config.env`). Los
-envíos hechos se anotan en `~/.config/buscador-trc/alertas-enviados.json` y el registro de cada ejecución, en
-`logs/alertas.log`. Opciones: `--simular RUTA.html` (no envía), `--prueba` (envía ya, sin anotar), `--martes AAAA-MM-DD`.
+miércoles al martes), aplica las alertas de cada persona confirmada y le envía un solo correo por Brevo, con su
+enlace para cambiar las alertas, su enlace de baja y la baja «en un clic» (cabeceras `List-Unsubscribe`, RFC 8058).
+Quien no tiene resultados no recibe nada. Personas y alertas están en el proyecto de Supabase de la newsletter
+(tablas `alertas_personas` y `alertas_alertas`, función `alertas`; ver `newsletter-umerez/docs` en el repo de Clara);
+cada envío se anota en `alertas_envios`, así que repetir la ejecución no duplica nada. Antes de enviar cuenta lo
+que ha salido por Brevo en 24 horas (newsletter, confirmaciones y alertas) y deja libre una reserva de 20 bajo
+`TOPE_DIARIO`; lo que no quepa queda pendiente y se avisa en `logs/alertas.log`. La configuración se lee de
+`~/.config/newsletter-umerez/config.env`. Opciones: `--simular RUTA.html` (no envía ni anota), `--solo CORREO`,
+`--prueba --solo CORREO` (envía ya, sin anotar) y `--martes AAAA-MM-DD`.
 
 Lo lanza launchd los martes a las 7:30 (`ops/com.umerez.buscador-trc-alertas.plist`, copiado a
 `~/Library/LaunchAgents/` y cargado con `launchctl load`).
