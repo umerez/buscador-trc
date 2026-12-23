@@ -3,3 +3,4 @@
 # resolver dependencias en cada arranque. Las de los scrapers están en requirements-scrapers.txt.
 streamlit==1.65.0
 pandas==2.3.3
+requests==2.34.2

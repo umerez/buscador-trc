@@ -88,7 +88,7 @@ Lo lanza launchd los martes a las 7:30 (`ops/com.umerez.buscador-trc-alertas.pli
 
 | Tribunal | Id | Cobertura | Fuente |
 | --- | --- | --- | --- |
-| Tribunal Administrativo Central de Recursos Contractuales (TACRC) | `tacrc` | parcial, 2011- | Su buscador exige Cloudflare Turnstile. Índice parcial con los PDF que conservan la Wayback Machine y Common Crawl, más las resoluciones nuevas que anuncian los avisos de novedades de hacienda.gob.es (desde diciembre de 2026). La página construye además la URL del PDF a partir de recurso, resolución y fecha. |
+| Tribunal Administrativo Central de Recursos Contractuales (TACRC) | `tacrc` | parcial, 2011- | Su buscador exige Cloudflare Turnstile. Índice parcial con los PDF que conservan la Wayback Machine y Common Crawl, más las resoluciones nuevas que anuncian los avisos de novedades de hacienda.gob.es (desde diciembre de 2026). Para las demás, `localizar_tacrc.py` (en la app Streamlit) localiza el PDF a partir de recurso, resolución y fecha: si el recurso es autonómico, deduce el número que falta de los ya indexados y comprueba los candidatos en hacienda.gob.es. |
 | TACP Comunidad de Madrid | `madrid` | 2011- | Buscador Drupal |
 | TARCCYL Castilla y León | `cyl` | 2012- | Listados anuales de cccyl.es |
 | TARCJA Andalucía | `andalucia` | 2011- | Buscador Drupal |

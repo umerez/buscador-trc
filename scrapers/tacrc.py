@@ -40,7 +40,7 @@ TRIBUNAL = {
     "idioma": "es",
     "desde": 2011,
     "documento": "Resolución",
-    "parcial": "El buscador oficial del TACRC exige una comprobación anti-robots que impide indexarlo. Este índice solo contiene las resoluciones cuyos PDF conservan los archivos públicos de la web (Wayback Machine y Common Crawl): número, recurso, fecha y enlace, sin sentido ni objeto. Desde diciembre de 2026 se añaden también las resoluciones nuevas que anuncia el servicio de avisos de novedades de hacienda.gob.es. Para el resto, use el buscador oficial o el constructor de enlaces al PDF.",
+    "parcial": "El buscador oficial del TACRC exige una comprobación anti-robots que impide indexarlo. Este índice solo contiene las resoluciones cuyos PDF conservan los archivos públicos de la web (Wayback Machine y Common Crawl): número, recurso, fecha y enlace, sin sentido ni objeto. Desde diciembre de 2026 se añaden también las resoluciones nuevas que anuncia el servicio de avisos de novedades de hacienda.gob.es. Para el resto, use el buscador oficial o el localizador de PDF.",
 }
 
 CDX = "http://web.archive.org/cdx/search/cdx"

@@ -13,9 +13,12 @@ import re
 import unicodedata
 from datetime import date
 from pathlib import Path
+from urllib.parse import unquote
 
 import pandas as pd
 import streamlit as st
+
+import localizar_tacrc
 
 DATOS = Path(__file__).parent / "docs" / "data"
 
@@ -262,24 +265,68 @@ with st.expander("Buscar en las webs oficiales"):
     for i, t in enumerate(meta["tribunales"]):
         cols[i % 2].markdown(f"- [{t['siglas']}]({t['buscador']}): {t['nombre']}")
 
-with st.expander("TACRC: construir el enlace al PDF de una resolución"):
+@st.cache_data(show_spinner=False, max_entries=500, ttl=86400)
+def _localizar_tacrc(posibles: tuple):
+    import requests
+    from scrapers.base import UA
+    with requests.Session() as sesion:
+        sesion.headers["User-Agent"] = UA
+        return localizar_tacrc.localizar(list(posibles), sesion)
+
+
+# La página estática enlaza aquí con ?tacrc_rec=586/2024&tacrc_res=743/2024&tacrc_fecha=2024-06-06
+_qp = st.query_params
+try:
+    _fecha_qp = date.fromisoformat(_qp.get("tacrc_fecha", ""))
+except ValueError:
+    _fecha_qp = None
+
+with st.expander("TACRC: localizar el PDF de una resolución", expanded="tacrc_res" in _qp):
     st.markdown(
-        "La dirección de los PDF del TACRC es predecible si se conocen el número de recurso, el de resolución y la "
-        "fecha (los tres figuran en la cabecera de la resolución)."
+        "Escriba el número de recurso, el de resolución y la fecha. Si el recurso viene de una comunidad con convenio, "
+        "el nombre del PDF lleva además un número autonómico que las citas no suelen dar: déjelo en blanco y la "
+        "aplicación lo busca. Si conoce la comunidad, indíquela y tardará menos."
     )
-    t1, t2, t3, t4, t5 = st.columns(5)
-    rec_t = t1.text_input("Nº de recurso", placeholder="353/2024", key="tacrc_rec")
-    suf = t2.selectbox("Sufijo CCAA", ["", "CLM", "VAL", "MU", "IB", "AST", "ML", "EXT", "CANT", "RIO", "CEU"], key="tacrc_suf")
-    rec_ccaa = t3.text_input("Nº recurso autonómico", placeholder="31/2018", key="tacrc_recccaa", disabled=not suf)
-    res_t = t4.text_input("Nº de resolución", placeholder="992/2024", key="tacrc_res")
-    fecha_t = t5.date_input("Fecha", value=None, min_value=date(2011, 1, 1), format="DD/MM/YYYY", key="tacrc_fecha")
-    nr, ns, nc = _numero(rec_t), _numero(res_t), _numero(rec_ccaa)
-    if nr and nr.get("num") and ns and ns.get("num") and fecha_t and (not suf or (nc and nc.get("num"))):
-        from urllib.parse import quote
-        anio_rec = nr["anio"] or fecha_t.year
-        anio_res = ns["anio"] or anio_rec
-        sufijo = f" {suf} {nc['num']}-{nc['anio'] or anio_rec}" if suf else ""
-        nombre = f"Recurso {nr['num']:04d}-{anio_rec}{sufijo} (Res {ns['num']}) {fecha_t:%d-%m-%Y}.pdf"
-        url = f"https://www.hacienda.gob.es/TACRC/Resoluciones/{quote('Año ' + str(anio_res))}/{quote(nombre)}"
-        st.markdown(f"[Abrir el PDF]({url})  \n`{url}`")
-        st.caption("Si el enlace falla, el tribunal pudo usar otra variante del nombre (sufijo de comunidad, «corregida», año de dos cifras en 2014): búsquelo en el buscador oficial.")
+    with st.form("form_tacrc"):
+        t1, t2, t3 = st.columns(3)
+        rec_t = t1.text_input("Nº de recurso", value=_qp.get("tacrc_rec", ""), placeholder="586/2024")
+        res_t = t2.text_input("Nº de resolución", value=_qp.get("tacrc_res", ""), placeholder="743/2024")
+        fecha_t = t3.date_input("Fecha", value=_fecha_qp, min_value=date(2011, 1, 1), format="DD/MM/YYYY")
+        t4, t5 = st.columns(2)
+        suf = t4.selectbox(
+            "Comunidad (opcional)", ["", *localizar_tacrc.COMUNIDADES],
+            format_func=lambda c: f"{localizar_tacrc.COMUNIDADES[c]} ({c})" if c else "No lo sé / ninguna",
+        )
+        rec_ccaa = t5.text_input("Nº de recurso autonómico (opcional)", placeholder="31/2024")
+        enviado = st.form_submit_button("Localizar el PDF", type="primary")
+    if enviado or "tacrc_res" in _qp:
+        nr, ns, nc = _numero(rec_t) or {}, _numero(res_t) or {}, _numero(rec_ccaa) or {}
+        if not (nr.get("num") and ns.get("num") and fecha_t):
+            st.warning("Faltan datos: hacen falta el número de recurso, el de resolución y la fecha.")
+        elif nc.get("num") and not suf:
+            st.warning("Ha escrito un número autonómico: indique también la comunidad.")
+        else:
+            anio_rec, anio_res = nr["anio"] or fecha_t.year, ns["anio"] or fecha_t.year
+            tac = df[df["t"] == "tacrc"]
+            fila = tac[(tac["n"] == f"{ns['num']}/{anio_res}")
+                       & tac["r"].fillna("").str.contains(rf"\b{nr['num']}\b[^(]*/{anio_rec}", regex=True)]
+            if not fila.empty:
+                url_t, hechas, fallos = fila.iloc[0]["pdf"], 0, 0
+            else:
+                posibles = localizar_tacrc.urls_posibles(
+                    localizar_tacrc.puntos(tac["pdf"]), nr["num"], anio_rec, ns["num"], anio_res, fecha_t,
+                    suf, nc.get("num"), nc.get("anio"),
+                )
+                with st.spinner("Comprobando los nombres posibles en la web del Ministerio (hasta un minuto)…"):
+                    url_t, hechas, fallos = _localizar_tacrc(tuple(posibles))
+            if url_t:
+                st.success(f"[Abrir el PDF de la Resolución {ns['num']}/{anio_res}]({url_t})")
+                st.code(unquote(url_t), language=None)
+            elif fallos:
+                st.error("La web del Ministerio no ha respondido bien a la comprobación. Inténtelo más tarde.")
+            else:
+                st.warning(
+                    f"No aparece tras probar {hechas} nombres. Revise los datos (la fecha debe ser la de la resolución) "
+                    "o búsquela en el [buscador oficial]"
+                    f"({TRIBUNALES['tacrc']['buscador']})."
+                )

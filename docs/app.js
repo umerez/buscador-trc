@@ -333,18 +333,13 @@
     }).join("");
   }
 
-  function urlTACRC(rec, suf, recCCAA, res, fechaISO) {
-    const r = normalizarNumero(rec), s = normalizarNumero(res), rc = normalizarNumero(recCCAA);
-    if (!r || !r.num || !s || !s.num || !fechaISO) return null;
-    if (suf && !(rc && rc.num)) return null;
-    const anioRec = r.anio || parseInt(fechaISO.slice(0, 4), 10);
-    const anioRes = s.anio || anioRec;
-    const recurso = String(r.num).padStart(4, "0") + "-" + anioRec;
-    const fecha = fechaISO.slice(8, 10) + "-" + fechaISO.slice(5, 7) + "-" + fechaISO.slice(0, 4);
-    // Ej.: «Recurso 0456-2018 CLM 31-2018 (Res 556) 08-06-2018.pdf»; el nº autonómico va sin ceros
-    const sufijo = suf ? ` ${suf} ${rc.num}-${rc.anio || anioRec}` : "";
-    const nombre = `Recurso ${recurso}${sufijo} (Res ${s.num}) ${fecha}.pdf`;
-    return `https://www.hacienda.gob.es/TACRC/Resoluciones/${encodeURIComponent("Año " + anioRes)}/${encodeURIComponent(nombre)}`;
+  // Solo construye la URL; sin número autonómico sirve únicamente para recursos estatales.
+  function urlTACRC(r, suf, rc, s, fechaISO) {
+    const [y, m, d] = fechaISO.split("-");
+    const antiguo = s.anio <= 2014; // hasta 2014: nº autonómico con tres cifras y año de la fecha con dos
+    const aut = suf ? ` ${suf} ${String(rc.num).padStart(antiguo ? 3 : 1, "0")}-${rc.anio || r.anio}` : "";
+    const nombre = `Recurso ${String(r.num).padStart(4, "0")}-${r.anio}${aut} (Res ${s.num}) ${d}-${m}-${antiguo ? y.slice(2) : y}.pdf`;
+    return `https://www.hacienda.gob.es/TACRC/Resoluciones/${encodeURIComponent("Año " + s.anio)}/${encodeURIComponent(nombre)}`;
   }
 
   // ------------------------------------------------------------ eventos
@@ -371,11 +366,23 @@
   }));
   $("#form-tacrc").addEventListener("submit", (e) => {
     e.preventDefault();
-    const url = urlTACRC($("#tacrc-rec").value, $("#tacrc-suf").value, $("#tacrc-recccaa").value, $("#tacrc-res").value, $("#tacrc-fecha").value);
-    const p = $("#tacrc-url");
-    if (!url) { p.textContent = "Faltan datos: hacen falta el número de recurso, el de resolución y la fecha (y el número de recurso autonómico si hay sufijo de comunidad)."; return; }
-    p.innerHTML = `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(decodeURIComponent(url))}</a><br><small>Si el enlace da error, el tribunal pudo usar otra variante del nombre (sufijo de comunidad, «corregida», año de dos cifras en 2014): búsquela en el buscador oficial.</small>`;
-    window.open(url, "_blank", "noopener");
+    const p = $("#tacrc-url"), fecha = $("#tacrc-fecha").value, suf = $("#tacrc-suf").value;
+    const r = normalizarNumero($("#tacrc-rec").value), s = normalizarNumero($("#tacrc-res").value), rc = normalizarNumero($("#tacrc-recccaa").value);
+    if (!r || !r.num || !s || !s.num || !fecha) { p.textContent = "Faltan datos: hacen falta el número de recurso, el de resolución y la fecha."; return; }
+    if (rc && rc.num && !suf) { p.textContent = "Ha escrito un número autonómico: indique también la comunidad."; return; }
+    r.anio = r.anio || +fecha.slice(0, 4);
+    s.anio = s.anio || +fecha.slice(0, 4);
+    const enlace = (u, txt) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(txt)}</a>`;
+    // 1) si está en el índice, su URL es la real
+    const reRec = new RegExp(`\\b${r.num}\\b[^(]*/${r.anio}`);
+    const reg = estado.registros.find((x) => x.t === "tacrc" && x.n === `${s.num}/${s.anio}` && x.pdf && reRec.test(x.r || ""));
+    if (reg) { p.innerHTML = "Está en el índice: " + enlace(reg.pdf, decodeURIComponent(reg.pdf)); return; }
+    // 2) con el número autonómico, la URL se construye entera
+    if (suf && rc && rc.num) { const u = urlTACRC(r, suf, rc, s, fecha); p.innerHTML = enlace(u, decodeURIComponent(u)); return; }
+    // 3) si no, la app comprueba los nombres posibles (el navegador no puede consultar hacienda.gob.es)
+    const app = "https://resoluciones-contractuales.streamlit.app/?" + new URLSearchParams({ tacrc_rec: `${r.num}/${r.anio}`, tacrc_res: `${s.num}/${s.anio}`, tacrc_fecha: fecha });
+    p.innerHTML = "No está en el índice. " + enlace(app, "Localizar el PDF automáticamente") + " (se abre la aplicación, que prueba los nombres posibles; puede tardar un minuto)."
+      + (suf ? "" : "<br><small>Si le consta que el recurso es estatal, sin número autonómico: " + enlace(urlTACRC(r, "", null, s, fecha), "enlace directo") + ".</small>");
   });
 
   function debounce(fn, ms) { let t; return () => { clearTimeout(t); t = setTimeout(fn, ms); }; }

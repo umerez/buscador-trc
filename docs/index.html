@@ -103,19 +103,19 @@
     <ul id="enlaces-oficiales" class="enlaces-oficiales"></ul>
 
     <details class="tacrc">
-      <summary>TACRC: construir el enlace al PDF de una resolución</summary>
-      <p>El buscador del TACRC no se puede indexar, pero la dirección de sus PDF es predecible si se conocen el número de recurso, el número de resolución y la fecha (los tres figuran en la cabecera de la resolución y en las citas habituales).</p>
+      <summary>TACRC: localizar el PDF de una resolución</summary>
+      <p>Escriba el número de recurso, el de resolución y la fecha. Si el recurso viene de una comunidad con convenio, el nombre del PDF lleva además un número autonómico (por ejemplo, «IB 31-2024») que las citas no suelen dar: si no lo conoce, déjelo en blanco.</p>
       <form id="form-tacrc" class="fila">
-        <label class="campo"><span>Nº de recurso</span><input type="text" id="tacrc-rec" placeholder="353/2024"></label>
-        <label class="campo"><span>Sufijo CCAA</span>
-          <select id="tacrc-suf">
-            <option value="">Ninguno</option>
-            <option>CLM</option><option>VAL</option><option>MU</option><option>IB</option><option>AST</option><option>ML</option><option>EXT</option><option>CANT</option><option>RIO</option><option>CEU</option>
-          </select></label>
-        <label class="campo"><span>Nº recurso autonómico</span><input type="text" id="tacrc-recccaa" placeholder="31/2018 (solo con sufijo)"></label>
-        <label class="campo"><span>Nº de resolución</span><input type="text" id="tacrc-res" placeholder="992/2024"></label>
+        <label class="campo"><span>Nº de recurso</span><input type="text" id="tacrc-rec" placeholder="586/2024"></label>
+        <label class="campo"><span>Nº de resolución</span><input type="text" id="tacrc-res" placeholder="743/2024"></label>
         <label class="campo"><span>Fecha</span><input type="date" id="tacrc-fecha"></label>
-        <button type="submit" class="primario">Abrir PDF</button>
+        <label class="campo"><span>Comunidad (opcional)</span>
+          <select id="tacrc-suf">
+            <option value="">No lo sé / ninguna</option>
+            <option value="VAL">Comunitat Valenciana</option><option value="CLM">Castilla-La Mancha</option><option value="MU">Región de Murcia</option><option value="IB">Illes Balears</option><option value="AST">Asturias</option><option value="CAN">Cantabria</option><option value="LR">La Rioja</option><option value="CE">Ceuta</option><option value="ML">Melilla</option><option value="GA">Galicia (hasta 2018)</option><option value="EXT">Extremadura (hasta 2015)</option>
+          </select></label>
+        <label class="campo"><span>Nº recurso autonómico (opcional)</span><input type="text" id="tacrc-recccaa" placeholder="31/2024"></label>
+        <button type="submit" class="primario">Localizar</button>
       </form>
       <p class="nota" id="tacrc-url"></p>
     </details>
