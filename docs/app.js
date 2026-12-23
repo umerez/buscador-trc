@@ -44,7 +44,8 @@
     const out = [];
     const re = /"([^"]+)"|(\S+)/g;
     let m;
-    while ((m = re.exec(q || "")) !== null) out.push(norm(m[1] || m[2]));
+    q = String(q || "").replace(/[\u201c\u201d\u201e\u201f\u00ab\u00bb\u2033]/g, '"'); // comillas curvas (móvil) y angulares
+    while ((m = re.exec(q)) !== null) out.push(norm(m[1] || m[2]));
     return out.filter(Boolean);
   }
 

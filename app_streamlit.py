@@ -48,7 +48,8 @@ def _clasificar(s) -> str:
 
 
 def _terminos(q: str) -> list[str]:
-    return [_norm(a or b) for a, b in re.findall(r'"([^"]+)"|(\S+)', q or "") if (a or b)]
+    q = re.sub("[\u201c\u201d\u201e\u201f\u00ab\u00bb\u2033]", '"', q or "")  # comillas curvas (móvil) y angulares
+    return [_norm(a or b) for a, b in re.findall(r'"([^"]+)"|(\S+)', q) if (a or b)]
 
 
 def _numero(texto: str):

@@ -71,6 +71,10 @@ class TestReglas(unittest.TestCase):
 
 
 class TestCoincidencia(unittest.TestCase):
+    def test_comillas_curvas_y_angulares(self):
+        for q in ('"baja temeraria" UTE', '“baja temeraria” UTE', '„baja temeraria‟ UTE', '«baja temeraria» UTE'):
+            self.assertEqual(co.terminos(q), ["baja temeraria", "ute"], q)
+
     def test_palabra_entera_en_terminos_cortos(self):
         self.assertFalse(co.coincide({"q": "IVA"}, reg(d="Contratación administrativa de servicios")))
         self.assertTrue(co.coincide({"q": "IVA"}, reg(d="Precio sin IVA.")))

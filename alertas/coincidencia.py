@@ -38,8 +38,13 @@ def norm(s) -> str:
     return "".join(c for c in s if unicodedata.category(c) != "Mn")
 
 
+# Comillas curvas (las que pone el teclado del móvil) y angulares: valen lo mismo que las rectas.
+COMILLAS = re.compile("[\u201c\u201d\u201e\u201f\u00ab\u00bb\u2033]")
+
+
 def terminos(q: str) -> list[str]:
-    return [norm(a or b) for a, b in re.findall(r'"([^"]+)"|(\S+)', q or "") if norm(a or b)]
+    q = COMILLAS.sub('"', q or "")
+    return [norm(a or b) for a, b in re.findall(r'"([^"]+)"|(\S+)', q) if norm(a or b)]
 
 
 def corto(t: str) -> bool:
