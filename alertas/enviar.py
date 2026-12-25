@@ -39,7 +39,7 @@ from . import entradas as en
 from . import reglas
 
 TOPE_ALERTA, TOPE_CORREO = 15, 30
-BUSCADOR = "https://umerez.github.io/buscador-trc/"
+BUSCADOR = "https://umerez.eu/buscador/"
 RESERVA = 20  # correos que se dejan libres en las 24 horas para confirmaciones y enlaces
 NEWSLETTER = Path.home() / ".config" / "newsletter-umerez" / "config.env"
 LOG = en.RAIZ / "logs" / "alertas.log"
