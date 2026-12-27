@@ -1,6 +1,6 @@
 {
- "actualizado": "2026-12-26T02:36:28+00:00",
- "total": 32262,
+ "actualizado": "2026-12-27T02:35:46+00:00",
+ "total": 32260,
  "tribunales": [
   {
    "id": "tacrc",
@@ -265,7 +265,7 @@
    "idioma": "es",
    "desde": 2015,
    "documento": "Resolución",
-   "total": 2583,
+   "total": 2581,
    "anios": {
     "2015": 33,
     "2016": 151,
@@ -278,7 +278,7 @@
     "2023": 225,
     "2024": 209,
     "2025": 298,
-    "2026": 302
+    "2026": 300
    },
    "fichero": "data/canarias.json"
   }
