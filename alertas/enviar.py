@@ -39,7 +39,8 @@ from . import entradas as en
 from . import reglas
 
 TOPE_ALERTA, TOPE_CORREO = 15, 30
-BUSCADOR = "https://umerez.eu/buscador/"
+SITIO = "https://umerez.eu"
+BUSCADOR = f"{SITIO}/buscador/"
 RESERVA = 20  # correos que se dejan libres en las 24 horas para confirmaciones y enlaces
 NEWSLETTER = Path.home() / ".config" / "newsletter-umerez" / "config.env"
 LOG = en.RAIZ / "logs" / "alertas.log"
@@ -234,15 +235,27 @@ def componer(res: list[dict], info: dict, contacto: str, prueba: bool = False,
                                f'<a href="{html.escape(enlace)}" style="color:{AZUL}">Consúltalas en el buscador</a>.</p>')
             partes_txt.append(f"Y {resto} más: {enlace}")
 
-    pie = ("Recibes este correo porque te suscribiste a las alertas de resoluciones contractuales de umerez.eu. "
-           "El buscador no es una fuente oficial: antes de citar una resolución, compruébala en la web del tribunal. "
-           "La marca «nueva en el índice» señala las resoluciones de más de 60 días que han llegado al índice esta semana.")
+    motivo = "Recibes este correo porque te suscribiste a las alertas de resoluciones contractuales de umerez.eu."
+    aviso = ("El buscador no es una fuente oficial: antes de citar una resolución, compruébala en la web del tribunal. "
+             "La marca «nueva en el índice» señala las resoluciones de más de 60 días que han llegado al índice esta semana.")
     if enlaces:
-        gestion_html = (f'<br><a href="{html.escape(enlaces["gestion"])}" style="color:{AZUL}">Cambiar mis alertas</a> · '
+        gestion_html = (f' <a href="{html.escape(enlaces["gestion"])}" style="color:{AZUL}">Cambiar mis alertas</a> · '
                         f'<a href="{html.escape(enlaces["baja"])}" style="color:{AZUL}">Darme de baja</a>')
         gestion_txt = f"\nCambiar mis alertas: {enlaces['gestion']}\nDarme de baja: {enlaces['baja']}"
     else:
         gestion_html = gestion_txt = ""
+
+    def enlace_pie(ruta: str, texto: str) -> str:
+        return f'<a href="{SITIO}/{ruta}/" style="color:{GRIS}">{texto}</a>'
+    web_html = (f'En la web tienes también una {enlace_pie("calculadora", "calculadora de plazos")}, '
+                f'un {enlace_pie("repertorio", "repertorio")}, '
+                f'un {enlace_pie("buscador", "buscador de resoluciones")} '
+                f'y los {enlace_pie("blog", "artículos del blog")}, '
+                f'que puedes {enlace_pie("newsletter", "recibir por correo")}.')
+    web_txt = ("En la web tienes también una calculadora de plazos, un repertorio, un buscador de resoluciones "
+               "y los artículos del blog, que puedes recibir por correo:\n"
+               f"Calculadora: {SITIO}/calculadora/\nRepertorio: {SITIO}/repertorio/\nBuscador: {BUSCADOR}\n"
+               f"Blog: {SITIO}/blog/\nArtículos por correo: {SITIO}/newsletter/")
     intro = (f"{n} {'resolución nueva' if n == 1 else 'resoluciones nuevas'} para tus alertas, "
              f"incorporadas al índice {intervalo(desde, hasta)}.")
     cuerpo = f"""<!doctype html>
@@ -255,12 +268,13 @@ def componer(res: list[dict], info: dict, contacto: str, prueba: bool = False,
 <p style="margin:0 0 6px">{intro}</p>
 {''.join(partes_html)}
 <div style="margin-top:36px;padding-top:14px;border-top:1px solid #dddddd;font-size:12px;line-height:1.5;color:{GRIS}">
-{html.escape(pie)}{gestion_html}<br>
-<a href="{BUSCADOR}" style="color:{GRIS}">Buscador de resoluciones</a> · Esteban Umerez ·
-<a href="mailto:{html.escape(contacto)}" style="color:{GRIS}">{html.escape(contacto)}</a></div>
+{motivo}{gestion_html}
+<div style="margin-top:8px">{web_html}</div>
+<div style="margin-top:8px">{aviso}</div>
+<div style="margin-top:8px">Esteban Umerez · <a href="mailto:{html.escape(contacto)}" style="color:{GRIS}">{html.escape(contacto)}</a></div></div>
 </div></body></html>"""
     texto = (intro + "\n" + "\n".join(partes_txt)
-             + f"\n\n--\n{pie}{gestion_txt}\nBuscador: {BUSCADOR}\nEsteban Umerez · {contacto}\n")
+             + f"\n\n--\n{motivo}{gestion_txt}\n\n{web_txt}\n\n{aviso}\n\nEsteban Umerez · {contacto}\n")
     return {"subject": asunto, "htmlContent": cuerpo, "textContent": texto, "n": n}
 
 
