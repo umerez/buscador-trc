@@ -27,6 +27,7 @@ import argparse
 import html
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.parse
@@ -190,6 +191,17 @@ def _resolucion_texto(r: dict, etiqueta: str | None, siglas: dict, aviso_tipo: b
     return "\n".join(lineas)
 
 
+def marcar(cuerpo: str, sitio: str, origen: str) -> str:
+    """Añade ?de=ORIGEN a los enlaces a la web, igual en todos los correos, para contar las visitas
+    que llegan desde ellos. No toca las fotos ni las páginas de gestión y baja."""
+    def poner(m):
+        ruta, consulta, ancla = m.group(1) or "/", m.group(2), m.group(3) or ""
+        if ruta.startswith(("/uploads/", "/newsletter-")) or re.search(r"[?;&](t|g|de)=[0-9a-z-]{36}|[?;&]de=", consulta or ""):
+            return m.group(0)
+        return f'href="{sitio}{ruta}{consulta + "&amp;" if consulta else "?"}de={origen}{ancla}"'
+    return re.sub(rf'href="{re.escape(sitio)}(/[^"?#]*)?(\?[^"#]*)?(#[^"]*)?"', poner, cuerpo)
+
+
 def componer(res: list[dict], info: dict, contacto: str, prueba: bool = False,
              enlaces: dict | None = None) -> dict | None:
     """Mensaje para Brevo (subject, htmlContent, textContent, n) o None si ninguna alerta tiene resultados.
@@ -275,7 +287,7 @@ def componer(res: list[dict], info: dict, contacto: str, prueba: bool = False,
 </div></body></html>"""
     texto = (intro + "\n" + "\n".join(partes_txt)
              + f"\n\n--\n{motivo}{gestion_txt}\n\n{web_txt}\n\n{aviso}\n\nEsteban Umerez · {contacto}\n")
-    return {"subject": asunto, "htmlContent": cuerpo, "textContent": texto, "n": n}
+    return {"subject": asunto, "htmlContent": marcar(cuerpo, SITIO, "alertas"), "textContent": texto, "n": n}
 
 
 # ---------------------------------------------------------------- envío
