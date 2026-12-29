@@ -8,8 +8,8 @@
   },
   "error": null,
   "total": 6061,
-  "segundos": 113.7,
-  "fecha": "2026-12-28T02:32:06+00:00",
+  "segundos": 113.2,
+  "fecha": "2026-12-29T02:32:04+00:00",
   "avisos": 1,
   "avisos_detalle": [
    "madrid 2026: 6 día(s) con menos resoluciones que su contador tras repetir la lectura: 2026-01-15 (9/10), 2026-01-29 (8/9), 2026-04-23 (11/13), 2026-04-30 (10/11), 2026-09-03 (27/28), 2026-09-17 (17/18)"
@@ -24,8 +24,8 @@
   },
   "error": null,
   "total": 2259,
-  "segundos": 19.2,
-  "fecha": "2026-12-28T02:32:25+00:00"
+  "segundos": 18.3,
+  "fecha": "2026-12-29T02:32:22+00:00"
  },
  "andalucia": {
   "ok": true,
@@ -36,8 +36,8 @@
   },
   "error": null,
   "total": 6973,
-  "segundos": 30.6,
-  "fecha": "2026-12-28T02:32:55+00:00"
+  "segundos": 33.7,
+  "fecha": "2026-12-29T02:32:56+00:00"
  },
  "galicia": {
   "ok": true,
@@ -49,7 +49,7 @@
   "error": null,
   "total": 2032,
   "segundos": 1.0,
-  "fecha": "2026-12-28T02:32:56+00:00"
+  "fecha": "2026-12-29T02:32:57+00:00"
  },
  "navarra": {
   "ok": true,
@@ -60,23 +60,23 @@
   },
   "error": null,
   "total": 1128,
-  "segundos": 5.9,
-  "fecha": "2026-12-28T02:33:02+00:00"
+  "segundos": 4.6,
+  "fecha": "2026-12-29T02:33:01+00:00"
  },
  "cataluna": {
   "ok": true,
   "anios": {
    "2026": {
-    "registros": 529
+    "registros": 557
    }
   },
   "error": null,
-  "total": 3776,
-  "segundos": 159.6,
-  "fecha": "2026-12-28T02:35:42+00:00",
+  "total": 3804,
+  "segundos": 182.3,
+  "fecha": "2026-12-29T02:36:04+00:00",
   "avisos": 1,
   "avisos_detalle": [
-   "2026: el contador dice 547 y se han obtenido 529 registros únicos (números de resolución ausentes: [])"
+   "2026: el contador dice 565 y se han obtenido 557 registros únicos (números de resolución ausentes: [])"
   ]
  },
  "aragon": {
@@ -88,8 +88,8 @@
   },
   "error": null,
   "total": 2004,
-  "segundos": 6.6,
-  "fecha": "2026-12-28T02:35:49+00:00"
+  "segundos": 5.3,
+  "fecha": "2026-12-29T02:36:09+00:00"
  },
  "oarc": {
   "ok": true,
@@ -100,31 +100,31 @@
   },
   "error": null,
   "total": 2714,
-  "segundos": 2.5,
-  "fecha": "2026-12-28T02:35:51+00:00"
+  "segundos": 2.3,
+  "fecha": "2026-12-29T02:36:12+00:00"
  },
  "canarias": {
   "ok": true,
   "anios": {
    "2026": {
-    "registros": 302
+    "registros": 300
    }
   },
   "error": null,
-  "total": 2583,
-  "segundos": 3.6,
-  "fecha": "2026-12-28T02:35:55+00:00"
+  "total": 2581,
+  "segundos": 3.2,
+  "fecha": "2026-12-29T02:36:15+00:00"
  },
  "tacrc": {
   "ok": true,
   "anios": {
    "2026": {
-    "registros": 74
+    "registros": 79
    }
   },
   "error": null,
-  "total": 2732,
-  "segundos": 4.0,
-  "fecha": "2026-12-28T02:30:12+00:00"
+  "total": 2737,
+  "segundos": 3.3,
+  "fecha": "2026-12-29T02:30:11+00:00"
  }
 }

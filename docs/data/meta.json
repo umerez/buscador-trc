@@ -1,6 +1,6 @@
 {
- "actualizado": "2026-12-28T02:35:55+00:00",
- "total": 32262,
+ "actualizado": "2026-12-29T02:36:15+00:00",
+ "total": 32293,
  "tribunales": [
   {
    "id": "tacrc",
@@ -12,7 +12,7 @@
    "desde": 2011,
    "documento": "Resolución",
    "parcial": "El buscador oficial del TACRC exige una comprobación anti-robots que impide indexarlo. Este índice solo contiene las resoluciones cuyos PDF conservan los archivos públicos de la web (Wayback Machine y Common Crawl): número, recurso, fecha y enlace, sin sentido ni objeto. Desde diciembre de 2026 se añaden también las resoluciones nuevas que anuncia el servicio de avisos de novedades de hacienda.gob.es. Para el resto, use el buscador oficial o el localizador de PDF.",
-   "total": 2732,
+   "total": 2737,
    "anios": {
     "2011": 119,
     "2012": 283,
@@ -29,7 +29,7 @@
     "2023": 131,
     "2024": 98,
     "2025": 59,
-    "2026": 74
+    "2026": 79
    },
    "fichero": "data/tacrc.json"
   },
@@ -182,7 +182,7 @@
    "idioma": "ca",
    "desde": 2017,
    "documento": "Resolució",
-   "total": 3776,
+   "total": 3804,
    "anios": {
     "2017": 184,
     "2018": 288,
@@ -192,7 +192,7 @@
     "2023": 626,
     "2024": 487,
     "2025": 542,
-    "2026": 529
+    "2026": 557
    },
    "fichero": "data/cataluna.json"
   },
@@ -265,7 +265,7 @@
    "idioma": "es",
    "desde": 2015,
    "documento": "Resolución",
-   "total": 2583,
+   "total": 2581,
    "anios": {
     "2015": 33,
     "2016": 151,
@@ -278,7 +278,7 @@
     "2023": 225,
     "2024": 209,
     "2025": 298,
-    "2026": 302
+    "2026": 300
    },
    "fichero": "data/canarias.json"
   }
