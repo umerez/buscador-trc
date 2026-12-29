@@ -33,6 +33,7 @@ import math
 import re
 import sys
 from datetime import date, timedelta
+from pathlib import Path
 from typing import Optional
 from urllib.parse import urlsplit
 
@@ -55,6 +56,7 @@ TRIBUNAL = {
 }
 
 BASE = "https://contractacio.gencat.cat"
+RUTA_SIN_FICHA = Path(__file__).with_name("cataluna_sin_ficha.tsv")
 BUSCADOR = TRIBUNAL["buscador"]
 PARAM_PAGINA = "page74bdffe4-cd83-11ea-a60c-005056924a59"
 POR_PAGINA = 10          # tamaño de página cuando se pagina de forma clásica
@@ -428,6 +430,17 @@ def _volcar_ficha(reg: Registro, soup: BeautifulSoup) -> None:
             reg.pdf = absoluta(BASE, a_pdf["href"])
 
 
+def _sin_ficha(anio: int) -> list[Registro]:
+    """Resoluciones del año con PDF en el servidor del tribunal pero sin ficha en su buscador (cataluna_sin_ficha.tsv)."""
+    out = []
+    for linea in RUTA_SIN_FICHA.read_text(encoding="utf-8").splitlines():
+        if linea and not linea.startswith("#"):
+            campos = dict(zip(("n", "f", "r", "s", "o", "a", "c", "d", "pdf"), (x or None for x in linea.split("\t"))))
+            if campos["n"].endswith(f"/{anio}"):
+                out.append(Registro(t=TRIBUNAL["id"], **campos))
+    return out
+
+
 def fusionar(viejo: dict, nuevo: dict) -> dict:
     """Registro ya indexado (`viejo`) refrescado con el listado. Se conservan el PDF y, si la ficha no se ha vuelto a
     abrir (`nuevo` sin recurso), el sentido que dio la ficha: el del listado es aproximado («Estimació»)."""
@@ -459,6 +472,9 @@ def listar(anio: int, sesion: Optional[Sesion] = None, fichas: bool = True, omit
                 log.warning("ficha %s no disponible: %s", reg.url, e)
             if i % 50 == 0:
                 log.info("%d: %d/%d fichas", anio, i, len(registros))
+    if registros:
+        claves = {r.clave() for r in registros}
+        registros += [r for r in _sin_ficha(anio) if r.clave() not in claves]
     registros.sort(key=lambda r: (r.k or "resolucion", int(r.n.split("/")[0]) if r.n.split("/")[0].isdigit() else 0))
     return registros
 

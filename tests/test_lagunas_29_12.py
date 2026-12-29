@@ -139,6 +139,30 @@ class TestCatalunaFichaRota(unittest.TestCase):
         self.assertEqual(fin(1, date(2026, 11, 11)), ["d11-de-novembre"] * 2)
         self.assertEqual(fin(1, date(2026, 4, 6)), ["de-6-dabril", "de-06-dabril"] * 2)
 
+    def test_ficha_fechada_en_otro_anio_no_se_pierde_al_rehacer_los_dos(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        import construir_indice as ci
+
+        class Modulo:
+            TRIBUNAL = {"id": "cataluna", "desde": 2017}
+
+            @staticmethod
+            def listar(anio, sesion=None, omitir=None):
+                return {2020: [Registro(t="cataluna", n="10/2021", f="2020-01-14", url="u10")],
+                        2021: [Registro(t="cataluna", n="9/2021", f="2021-01-14", url="u9")]}[anio]
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "cataluna.json").write_text(json.dumps([{"t": "cataluna", "n": "10/2021", "f": "2021-01-14", "url": "u10"}]))
+            antes = ci.DATOS, ci.cargar_modulo
+            ci.DATOS, ci.cargar_modulo = Path(d), lambda tid: Modulo
+            try:
+                ci.actualizar_tribunal("cataluna", [2020, 2021], {})
+            finally:
+                ci.DATOS, ci.cargar_modulo = antes
+            out = {r["n"]: r["f"] for r in json.loads((Path(d) / "cataluna.json").read_text())}
+        self.assertEqual(out, {"10/2021": "2021-01-14", "9/2021": "2021-01-14"})
+
     def test_lectura_incompleta_conserva_lo_indexado(self):
         import json
         import tempfile
@@ -163,6 +187,18 @@ class TestCatalunaFichaRota(unittest.TestCase):
                 ci.DATOS, ci.cargar_modulo = antes
             out = {r["n"] for r in json.loads((Path(d) / "cataluna.json").read_text())}
         self.assertEqual(out, {"1/2023", "2/2023", "1/2024"})
+
+    def test_resoluciones_con_pdf_y_sin_ficha(self):
+        todas = [r for a in range(2017, 2027) for r in cataluna._sin_ficha(a)]
+        self.assertEqual((len(todas), len({r.clave() for r in todas})), (71, 71))
+        self.assertTrue(all(r.f and r.o and r.d and r.pdf.endswith(".pdf") and not r.url for r in todas))
+        antes = cataluna._listado
+        cataluna._listado = lambda s, a, o=None: [Registro(t="cataluna", n="66/2024", url="u"), Registro(t="cataluna", n="1/2024", url="v")]
+        try:
+            regs = cataluna.listar(2024, object(), fichas=False)
+        finally:
+            cataluna._listado = antes
+        self.assertEqual([(r.n, r.url) for r in regs], [("1/2024", "v"), ("66/2024", "u")])     # si hay ficha, manda la ficha
 
     def test_el_sentido_de_la_ficha_manda_sobre_el_del_listado(self):
         viejo = {"n": "23/2026", "s": "Estimatòria", "r": "N-1", "pdf": "a"}

@@ -265,6 +265,8 @@ def actualizar_tribunal(tid: str, anios: list[int], estado: dict) -> dict:
                         claves_listado.add(k2)
                         filtrados.append({**r, "n": n2})
                         continue
+                if r.get("url") and r["url"] == actual.get("url"):
+                    ajenas[k] = actual      # es la misma ficha, ya con la fecha corregida: solo sale en este año
                 log.info("%s %d: la fila %s (fecha %s) no sustituye a la ya indexada con fecha %s",
                          tid, anio, r["n"], r.get("f"), actual.get("f"))
                 continue
