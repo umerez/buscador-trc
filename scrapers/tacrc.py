@@ -13,8 +13,9 @@ Este módulo reconstruye un índice PARCIAL a partir de las URL de PDF que conse
 la web: el índice CDX de la Wayback Machine (consulta en vivo, un GET por dominio) y una lista fija obtenida
 de Common Crawl (`tacrc_urls_commoncrawl.txt`, junto a este fichero). Desde el 19/12/2026 suma además las
 resoluciones nuevas que anuncian los avisos de novedades de hacienda.gob.es (`tacrc_avisos.tsv`, que mantiene
-`tacrc_avisos.py` leyendo el buzón suscrito). Da nº de resolución, nº de recurso, fecha y enlace al PDF; no da sentido, órgano ni objeto (para eso habría que leer cada PDF: véase
-`enriquecer_tacrc.py`). Cobertura observada el 11/10/2026: unas 2.700 de las ~20.000 resoluciones.
+`tacrc_avisos.py` leyendo el buzón suscrito). Los nombres dan nº de resolución, nº de recurso, fecha y enlace al PDF. El
+resumen, el sentido, el órgano, el acto y el tipo de contrato los saca de cada PDF `tacrc_resumenes.py`, de momento
+solo en las resoluciones de los avisos. Cobertura observada el 11/10/2026: unas 2.700 de las ~20.000 resoluciones.
 """
 from __future__ import annotations
 
@@ -26,7 +27,7 @@ from pathlib import Path
 from typing import Dict, List, Optional
 from urllib.parse import quote, unquote
 
-from scrapers import tacrc_avisos
+from scrapers import tacrc_avisos, tacrc_resumenes
 from scrapers.base import Registro, Sesion
 
 log = logging.getLogger("scrapers.tacrc")
@@ -40,7 +41,7 @@ TRIBUNAL = {
     "idioma": "es",
     "desde": 2011,
     "documento": "Resolución",
-    "parcial": "El buscador oficial del TACRC exige una comprobación anti-robots que impide indexarlo. Este índice solo contiene las resoluciones cuyos PDF conservan los archivos públicos de la web (Wayback Machine y Common Crawl): número, recurso, fecha y enlace, sin sentido ni objeto. Desde diciembre de 2026 se añaden también las resoluciones nuevas que anuncia el servicio de avisos de novedades de hacienda.gob.es. Para el resto, use el buscador oficial o el localizador de PDF.",
+    "parcial": "El buscador oficial del TACRC exige una comprobación anti-robots que impide indexarlo. Este índice solo contiene las resoluciones cuyos PDF conservan los archivos públicos de la web (Wayback Machine y Common Crawl), con número, recurso, fecha y enlace, y las que anuncia desde octubre de 2026 el servicio de avisos de novedades de hacienda.gob.es, que llevan además resumen, sentido y órgano. Para el resto, use el buscador oficial o el localizador de PDF.",
 }
 
 CDX = "http://web.archive.org/cdx/search/cdx"
@@ -228,9 +229,19 @@ def listar(anio: int, sesion: Optional[Sesion] = None) -> List[Registro]:
         if r.clave() not in nuevos:
             nuevos[r.clave()] = r
             conservados += 1
+    _poner_resumenes(nuevos.values())
     if conservados:
         log.info("TACRC %d: %d resoluciones que no han salido hoy se conservan del índice", anio, conservados)
     return sorted(nuevos.values(), key=lambda r: int(r.n.split("/")[0]))
+
+
+def _poner_resumenes(registros) -> None:
+    """Completa con lo que `tacrc_resumenes.py` ha sacado de cada PDF."""
+    resumenes = tacrc_resumenes.leer()
+    for r in registros:
+        for campo, valor in resumenes.get(tacrc_resumenes.clave(r.pdf or ""), {}).items():
+            if campo in tacrc_resumenes.CAMPOS:
+                setattr(r, campo, valor)
 
 
 def _comprobar_avisos() -> None:

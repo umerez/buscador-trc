@@ -1,5 +1,5 @@
 {
- "actualizado": "2026-12-29T06:39:25+00:00",
+ "actualizado": "2026-12-29T06:55:01+00:00",
  "total": 32455,
  "tribunales": [
   {
@@ -11,7 +11,7 @@
    "idioma": "es",
    "desde": 2011,
    "documento": "Resolución",
-   "parcial": "El buscador oficial del TACRC exige una comprobación anti-robots que impide indexarlo. Este índice solo contiene las resoluciones cuyos PDF conservan los archivos públicos de la web (Wayback Machine y Common Crawl): número, recurso, fecha y enlace, sin sentido ni objeto. Desde diciembre de 2026 se añaden también las resoluciones nuevas que anuncia el servicio de avisos de novedades de hacienda.gob.es. Para el resto, use el buscador oficial o el localizador de PDF.",
+   "parcial": "El buscador oficial del TACRC exige una comprobación anti-robots que impide indexarlo. Este índice solo contiene las resoluciones cuyos PDF conservan los archivos públicos de la web (Wayback Machine y Common Crawl), con número, recurso, fecha y enlace, y las que anuncia desde octubre de 2026 el servicio de avisos de novedades de hacienda.gob.es, que llevan además resumen, sentido y órgano. Para el resto, use el buscador oficial o el localizador de PDF.",
    "total": 2737,
    "anios": {
     "2011": 119,

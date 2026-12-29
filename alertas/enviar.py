@@ -69,6 +69,10 @@ def intervalo(desde: date, hasta: date) -> str:
     return f"del {desde.day} de {MESES[desde.month - 1]} al {hasta.day} de {MESES[hasta.month - 1]}"
 
 
+# Los resúmenes del TACRC (scrapers/tacrc_resumenes.py) acaban con el motivo del fallo: salen enteros.
+LARGO = {"tacrc": 700}
+
+
 def recortar(s: str, n: int = 320) -> str:
     s = " ".join((s or "").split())
     return s if len(s) <= n else s[:n].rsplit(" ", 1)[0] + "…"
@@ -175,7 +179,7 @@ def _resolucion_html(r: dict, etiqueta: str | None, siglas: dict, aviso_tipo: bo
         enlaces.append(f'<a href="{html.escape(r["url"])}" style="color:{AZUL}">Ficha oficial</a>')
     enlaces.append(f'<a href="{html.escape(url_buscador(num=r["n"], t=r["t"]))}" style="color:{AZUL}">En el buscador</a>')
     return (f'<li style="margin:0 0 14px">{" · ".join(cab)}{marca}{aviso}<br>'
-            f'<span style="font-size:14px">{org}{html.escape(recortar(r.get("d") or r.get("a") or ""))}</span><br>'
+            f'<span style="font-size:14px">{org}{html.escape(recortar(r.get("d") or r.get("a") or "", LARGO.get(r["t"], 320)))}</span><br>'
             f'<span style="font-size:13px">{" · ".join(enlaces)}</span></li>')
 
 
@@ -183,7 +187,7 @@ def _resolucion_texto(r: dict, etiqueta: str | None, siglas: dict, aviso_tipo: b
     cab = " · ".join(x for x in (f"{siglas.get(r['t'], r['t'])} {r['n']}", fecha_corta(r.get("f")), r.get("s"),
                                  r.get("c"), f"[{etiqueta}]" if etiqueta else None,
                                  "(tipo de contrato no consta o mixto)" if aviso_tipo else None) if x)
-    lineas = [f"- {cab}", f"  {(r['o'] + '. ') if r.get('o') else ''}{recortar(r.get('d') or r.get('a') or '')}"]
+    lineas = [f"- {cab}", f"  {(r['o'] + '. ') if r.get('o') else ''}{recortar(r.get('d') or r.get('a') or '', LARGO.get(r['t'], 320))}"]
     if r.get("pdf"):
         lineas.append(f"  PDF: {r['pdf']}")
     if r.get("url"):

@@ -43,6 +43,10 @@ pasada() {
   # Avisos de novedades de hacienda.gob.es (resoluciones nuevas del TACRC): lee el buzón en solo lectura y amplía
   # scrapers/tacrc_avisos.tsv. Si falla, la pasada sigue: tacrc.py usa la lista que ya hay.
   "$PY" -m scrapers.tacrc_avisos || echo "AVISO: el lector de avisos del TACRC terminó con error; sigue la pasada"
+  # Resumen, sentido y órgano de esas resoluciones, leídos de cada PDF con Claude. El token es el de las demás pasadas
+  # desatendidas de Clara y solo lo ve esta orden. Si falla, las resoluciones entran sin resumen y se reintenta mañana.
+  CLAUDE_CODE_OAUTH_TOKEN="$(security find-generic-password -s clara-claude-token -a umerez -w 2>/dev/null)" \
+    "$PY" -m scrapers.tacrc_resumenes || echo "AVISO: los resúmenes del TACRC terminaron con error; sigue la pasada"
   # Registro de entradas (alertas por correo): lo que se commiteó a mano desde la última pasada se da por visto
   # sin avisar; lo que trae esta pasada se apunta como novedad. Si falla, la pasada sigue sin él.
   "$PY" -m alertas.entradas --origen manual --head || echo "AVISO: registro de entradas (a mano) con error"
@@ -50,6 +54,7 @@ pasada() {
   "$PY" -m alertas.entradas --origen nocturna || echo "AVISO: registro de entradas (nocturna) con error"
   git add docs/data
   [ -f scrapers/tacrc_avisos.tsv ] && git add scrapers/tacrc_avisos.tsv
+  [ -f scrapers/tacrc_resumenes.json ] && git add scrapers/tacrc_resumenes.json
   if git diff --cached --quiet; then
     echo "Sin cambios en el índice"
     return 0
@@ -64,7 +69,7 @@ SALIDA=$(mktemp)
 pasada > "$SALIDA" 2>&1
 RC=$?
 cat "$SALIDA" >> "$LOG"
-RESUMEN=$(grep -E '^(Índice:|Entradas:|Sin cambios|Subido|ERROR|AVISO)' "$SALIDA" | tr '\n' ' ')
+RESUMEN=$(grep -E '^(Índice:|Entradas:|Resúmenes|Sin cambios|Subido|ERROR|AVISO)' "$SALIDA" | tr '\n' ' ')
 echo "$(date '+%Y-%m-%dT%H:%M:%S%z') rc=$RC $RESUMEN" > "$ESTADO"
 rm -f "$SALIDA"
 
