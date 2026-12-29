@@ -123,6 +123,13 @@ class NombresDePdf(unittest.TestCase):
         r = tacrc._registro(h + "a%C3%B1o%202010/recurso%2064-2010%20(res%2024)%2009-02-11.pdf")
         self.assertEqual((r.n, r.r), ("24/2011", "64/2010"))
 
+    def test_dos_resoluciones_con_el_mismo_numero(self):
+        h = "https://www.hacienda.gob.es/TACRC/resoluciones/a%C3%B1o%202012/"
+        a = tacrc._registro(h + "recurso%200071-2012%20(res%20122)%2023-05-12.pdf")
+        b = tacrc._registro(h + "recurso%200099-2012%20(res%20122)%2030-05-12.pdf")
+        self.assertEqual((a.n, a.k, b.n, b.f), ("122/2012", None, "122/2012", "2012-05-30"))
+        self.assertNotEqual(a.clave(), b.clave())
+
     def test_aviso_con_nombre_irreconocible_usa_el_numero_del_aviso(self):
         r = tacrc._registro_aviso({"n": "1900/2026", "publicado": "2026-12-01T10:00",
                                    "url": H + "Resolucion pleno 1900 01-12-2026.pdf"})

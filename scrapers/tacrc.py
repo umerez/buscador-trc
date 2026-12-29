@@ -81,6 +81,10 @@ CORRECCIONES = {
     "recurso 0145-2014 (res 206) 14-03-14.pdf": ("227/2014", "2014-03-14"),
 }
 
+# El TACRC dio el nº 122/2012 a dos resoluciones distintas (recurso 71/2012, de 23 de mayo, y 99/2012, de 30 de mayo).
+# La segunda entra con el nº de recurso como clase, que es lo que la distingue en la clave y lo que se lee junto al número.
+REPETIDAS = {"recurso 0099-2012 (res 122) 30-05-12.pdf": "recurso 99/2012"}
+
 _cache: Dict[str, List[Registro]] = {}
 
 
@@ -158,7 +162,9 @@ def _registro(url: str) -> Optional[Registro]:
     if re.search(r"corregid|rectific", nombre, re.I):
         k = "rectificacion"
     n = f"{int(m.group('res'))}/{anio_res}"
-    n, fecha = CORRECCIONES.get(re.sub(r"\s+", " ", nombre.strip().lower()), (n, fecha))
+    archivo = re.sub(r"\s+", " ", nombre.strip().lower())
+    n, fecha = CORRECCIONES.get(archivo, (n, fecha))
+    k = REPETIDAS.get(archivo, k)
     return Registro(t="tacrc", n=n, f=fecha, r=recurso, k=k, pdf=_canonica(url))
 
 
