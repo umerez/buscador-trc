@@ -44,6 +44,10 @@ CAMPOS = ("s", "o", "a", "c", "d")
 MODELO = "sonnet"
 REVISOR = "opus"
 INTENTOS = 3
+# El número del índice es el bueno y la cabecera del PDF lo trae mal (879/2019 pone 820, entre resoluciones de otra
+# fecha), sin barra (341/2014) o no lo trae (640/2019). Comprobadas a mano el 29/12/2026.
+# La 8/2013 no está: su PDF en hacienda.gob.es es por error el texto de la 31/2013.
+CABECERA_MAL = {"879/2019", "640/2019", "341/2014"}
 SEGUIDOS = 12               # fallos seguidos con los que se para la pasada (límite de uso agotado, red caída)
 A_LA_VEZ = 5
 MAXIMO = 60                 # por pasada: si un día llegan muchas, el resto queda para la noche siguiente
@@ -259,7 +263,7 @@ def revisar(texto: str, r: Dict[str, str]) -> List[dict]:
 
 def resumir(texto: str, n: str) -> Dict[str, str]:
     """Campos ya comprobados. Si no se consigue una ficha sin defectos en tres intentos, RuntimeError con el motivo."""
-    if not es_la_resolucion(texto, n):
+    if n not in CABECERA_MAL and not es_la_resolucion(texto, n):
         raise RuntimeError("el número de la cabecera del PDF no es el de la resolución")
     r: Optional[Dict[str, str]] = None
     malos: List[str] = []

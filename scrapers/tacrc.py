@@ -66,6 +66,21 @@ RE_NOMBRE = re.compile(
 )
 RE_ANIO_CARPETA = re.compile(r"/(?:a[ñn]o|resoluciones de pleno)\s*(\d{4})/", re.I)
 
+# PDF cuyo nombre lleva mal el número o la fecha. Manda la cabecera de la propia resolución, contrastada el 29/12/2026 con
+# la fecha y las resoluciones vecinas; la 793/2024 y la 69/2014 las cita así, además, el propio TACRC en otras posteriores.
+# (final del nombre del PDF, en minúsculas) → (nº correcto, fecha correcta)
+CORRECCIONES = {
+    "recurso 1657-2023 (res 1694) 28-12-2023.pdf": ("1694/2023", "2023-12-28"),
+    "recurso 0359-2024 (res 783) 20-06-2024.pdf": ("793/2024", "2024-06-20"),
+    "recurso 1290-2018 (res 511) 06-05-2022.pdf": ("511/2022", "2022-05-06"),
+    "recursos 0609 y 0615-2017 (res 746) 11-08-2017.pdf": ("710/2017", "2017-08-11"),
+    "recurso 0406-2017 mu 47-2017 (res 50) 08-06-2017.pdf": ("501/2017", "2017-06-08"),
+    "recurso 0030-2015 ib 1-2015 (res 145) 13-02-15.pdf": ("146/2015", "2015-02-13"),
+    "recurso 1019-2013 (res 076) 30-01-2014.pdf": ("69/2014", "2014-01-30"),
+    "recurso 0007-2012 (res 229) 21-03-14.pdf": ("229/2014", "2014-03-21"),
+    "recurso 0145-2014 (res 206) 14-03-14.pdf": ("227/2014", "2014-03-14"),
+}
+
 _cache: Dict[str, List[Registro]] = {}
 
 
@@ -131,6 +146,8 @@ def _registro(url: str) -> Optional[Registro]:
         fecha = None
     mc = RE_ANIO_CARPETA.search(ruta)
     anio_res = int(mc.group(1)) if mc else y
+    if anio_res == 2010 and y == 2011:
+        anio_res = 2011       # la carpeta de 2010 guarda resoluciones de 2011 sobre recursos de 2010
     # si el nombre no da el año del recurso, se toma el del nº de la comunidad y, en su defecto, el de la carpeta
     anio_rec = _anio4(m.group("anio_rec")) or _anio4(m.group("anio_ccaa")) or str(anio_res)
     recurso = _lista_recursos(m.group("recs"), anio_rec)
@@ -140,7 +157,9 @@ def _registro(url: str) -> Optional[Registro]:
     k = None
     if re.search(r"corregid|rectific", nombre, re.I):
         k = "rectificacion"
-    return Registro(t="tacrc", n=f"{int(m.group('res'))}/{anio_res}", f=fecha, r=recurso, k=k, pdf=_canonica(url))
+    n = f"{int(m.group('res'))}/{anio_res}"
+    n, fecha = CORRECCIONES.get(re.sub(r"\s+", " ", nombre.strip().lower()), (n, fecha))
+    return Registro(t="tacrc", n=n, f=fecha, r=recurso, k=k, pdf=_canonica(url))
 
 
 RE_FECHA_NOMBRE = re.compile(r"(\d{1,2})-(\d{1,2})-(\d{2,4})(?:\.[a-z]+)*\.pdf$", re.I)
