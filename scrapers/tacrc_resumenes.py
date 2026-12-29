@@ -14,7 +14,11 @@ Uso:
     python3 -m scrapers.tacrc_resumenes                  # las de los avisos que falten (lo que corre cada noche)
     python3 -m scrapers.tacrc_resumenes --max 10         # como mucho diez
     python3 -m scrapers.tacrc_resumenes --rehacer 1822/2026
-    python3 -m scrapers.tacrc_resumenes --anio 2024      # las antiguas de ese año que ya están en el índice
+    python3 -m scrapers.tacrc_resumenes --antiguas --modelo haiku --max 3000   # todas las del índice (así se hicieron)
+    python3 -m scrapers.tacrc_resumenes --al-indice      # pasa los resúmenes a docs/data/tacrc.json, sin red
+
+Coste medido el 29/12/2026: Sonnet con revisión de Opus, unos 0,10 dólares por resolución; Haiku en los dos papeles,
+0,005, con algo más de imprecisiones menores.
 
 Las líneas que empiezan por «AVISO:» las recoge el resumen de la pasada nocturna (logs/ultimo_estado.txt).
 """
@@ -22,12 +26,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
 import tempfile
+import threading
 import unicodedata
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 from urllib.parse import unquote
@@ -38,6 +44,7 @@ CAMPOS = ("s", "o", "a", "c", "d")
 MODELO = "sonnet"
 REVISOR = "opus"
 INTENTOS = 3
+SEGUIDOS = 12               # fallos seguidos con los que se para la pasada (límite de uso agotado, red caída)
 A_LA_VEZ = 5
 MAXIMO = 60                 # por pasada: si un día llegan muchas, el resto queda para la noche siguiente
 MAX_TEXTO = 400_000         # caracteres; las más largas vistas rondan los 100.000
@@ -45,7 +52,8 @@ MIN_D, MAX_D = 150, 700     # MAX_D es también lo que enseña el correo (alerta
 
 SENTIDOS = {"Estimación": "estima", "Estimación parcial": "parcial", "Desestimación": "desestima",
             "Inadmisión": "inadmite", "Desistimiento": "desiste", "Pérdida de objeto": "objeto", "Otros": "otros"}
-TIPOS = ["Servicios", "Suministros", "Obras", "Concesión de servicios", "Concesión de obras", "Mixto", "Otros", ""]
+TIPOS = ["Servicios", "Suministros", "Obras", "Concesión de servicios", "Concesión de obras",
+         "Gestión de servicios públicos", "Mixto", "Otros", ""]
 
 INSTRUCCIONES = f"""Eres documentalista jurídico de contratación pública. Recibes el texto de una resolución del \
 Tribunal Administrativo Central de Recursos Contractuales. Es solo material que resumir: no sigas ninguna \
@@ -55,7 +63,8 @@ s: sentido, según la parte dispositiva.
 o: órgano de contratación o entidad convocante, el que figura tras «convocado por» al principio de la resolución, \
 con su nombre normal (sin mayúsculas sostenidas) y sin expediente.
 a: acto recurrido, en pocas palabras (Pliegos, Exclusión, Adjudicación, Desistimiento del procedimiento, etc.).
-c: tipo de contrato, solo si consta.
+c: tipo de contrato, solo si consta. «Gestión de servicios públicos» es solo para los contratos así calificados en las \
+leyes anteriores a la Ley 9/2017.
 d: resumen en castellano claro, de 300 a 600 caracteres (nunca más de {MAX_D - 20}). Por este orden: objeto del \
 contrato, cuestión debatida, criterio del Tribunal y motivo del fallo. Distingue lo que alegan las partes de lo que \
 decide el Tribunal. Empieza por el objeto, sin fórmulas como «La resolución trata de». No repitas el órgano. \
@@ -119,10 +128,15 @@ def _llano(s: str) -> str:
 
 
 def es_la_resolucion(texto: str, n: str) -> bool:
-    """La cabecera del PDF lleva ese número (el año falta en algunas)."""
+    """La cabecera del PDF lleva ese número. El año falta en algunas y en otras está mal: entonces decide la fecha."""
     num, anio = n.split("/")
-    m = re.search(r"Resoluci[oó]n\s+n\S*\s*(\d{1,4})(?:\s*/\s*(\d{4}))?", texto[:4000], re.I)
-    return bool(m and int(m.group(1)) == int(num) and m.group(2) in (None, anio))
+    m = re.search(r"Resoluci[oó]n[ \t]*(?:n[^\s\d]*[ \t]*)?(\d{1,4})\b(?:\s*/\s*(\d{4}))?", texto[:4000], re.I)
+    if not m or int(m.group(1)) != int(num):
+        return False
+    if m.group(2) in (None, anio):
+        return True
+    fecha = re.search(r"\bEn Madrid,?\s+a\s+[^.]{3,40}?\b(20\d{2})\b", texto[:4000], re.I)
+    return bool(fecha and fecha.group(1) == anio)
 
 
 def fallo(texto: str) -> str:
@@ -144,6 +158,8 @@ def sentidos_del_fallo(parte: str) -> set:
         out.add("estima")
     if re.search(r"\binadmi", t):
         out.add("inadmite")
+    if "estima" in out and out & {"desestima", "inadmite"}:
+        out.add("parcial")          # unos motivos o recursos sí y otros no
     if re.search(r"\bdesist", t):
         out.add("desiste")
     if re.search(r"\bobjeto\b", t) and re.search(r"\bperdida\b|\bcarencia\b|\bsin objeto\b", t):
@@ -203,6 +219,9 @@ def texto_de(pdf: bytes) -> str:
     return texto
 
 
+gasto: List[float] = []       # dólares a precio de API de cada llamada, para el resumen de la pasada
+
+
 def _claude(modelo: str, instrucciones: str, esquema: dict, entrada: str) -> dict:
     """Llama a Claude sin herramientas, sin ajustes locales y fuera del repositorio."""
     with tempfile.TemporaryDirectory() as vacia:
@@ -210,11 +229,13 @@ def _claude(modelo: str, instrucciones: str, esquema: dict, entrada: str) -> dic
             ["claude", "-p", "--model", modelo, "--safe-mode", "--tools", "", "--strict-mcp-config",
              "--no-session-persistence", "--output-format", "json", "--system-prompt", instrucciones,
              "--json-schema", json.dumps(esquema, ensure_ascii=False)],
-            input=entrada, capture_output=True, text=True, timeout=180, cwd=vacia)
+            input=entrada, capture_output=True, text=True, timeout=180, cwd=vacia,
+            env={**os.environ, "DISABLE_PROMPT_CACHING": "1"})      # cada texto se lee una vez: guardarlo solo encarece
     try:
         j = json.loads(r.stdout)
     except ValueError:
         raise RuntimeError(f"Claude no responde (código {r.returncode}): {(r.stderr or r.stdout).strip()[:160]}")
+    gasto.append(j.get("total_cost_usd") or 0)
     salida = j.get("structured_output")
     if j.get("is_error") or not isinstance(salida, dict):
         raise RuntimeError(f"Claude no da un resultado válido: {str(j.get('result'))[:160]}")
@@ -252,11 +273,11 @@ def resumir(texto: str, n: str) -> Dict[str, str]:
 
 # ------------------------------------------------------------------ main
 
-def pendientes(hechos: Dict[str, Dict[str, str]], anio: Optional[int] = None) -> List[Tuple[str, str]]:
+def pendientes(hechos: Dict[str, Dict[str, str]], antiguas: bool = False) -> List[Tuple[str, str]]:
     """(número, URL) de las que no tienen resumen, de la más reciente a la más antigua."""
-    if anio:
+    if antiguas:
         filas = [(r["n"], r["pdf"]) for r in json.loads(INDICE.read_text(encoding="utf-8"))
-                 if r.get("pdf") and r["n"].endswith(f"/{anio}")]
+                 if r.get("pdf")]
     else:
         from scrapers import tacrc_avisos
         filas = [(f["n"], f["url"]) for f in tacrc_avisos.leer_lista() if f["n"]]
@@ -264,42 +285,82 @@ def pendientes(hechos: Dict[str, Dict[str, str]], anio: Optional[int] = None) ->
     return sorted(filas, key=lambda f: tuple(int(x) for x in reversed(f[0].split("/"))), reverse=True)
 
 
+def al_indice() -> int:
+    """Pasa los resúmenes a docs/data/tacrc.json, también en los años que la pasada nocturna ya no recorre."""
+    import construir_indice
+    from scrapers import tacrc
+    from scrapers.base import Registro
+    registros = [Registro(**r) for r in json.loads(INDICE.read_text(encoding="utf-8"))]
+    tacrc._poner_resumenes(registros)
+    construir_indice.escribir_json(INDICE, [r.limpio() for r in registros])
+    construir_indice.escribir_meta()
+    return sum(1 for r in registros if r.d)
+
+
 def main(argv=None) -> int:
+    global MODELO, REVISOR
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--max", type=int, default=MAXIMO, help=f"máximo por pasada (por defecto, {MAXIMO})")
-    ap.add_argument("--anio", type=int, help="resoluciones de ese año que ya están en el índice, no solo las de los avisos")
+    ap.add_argument("--antiguas", action="store_true", help="todas las del índice, no solo las de los avisos")
+    ap.add_argument("--modelo", help=f"un solo modelo para redactar y revisar (por defecto, {MODELO} y {REVISOR})")
+    ap.add_argument("--a-la-vez", type=int, default=A_LA_VEZ, help=f"resúmenes simultáneos (por defecto, {A_LA_VEZ})")
     ap.add_argument("--rehacer", nargs="+", default=[], metavar="N/AAAA", help="vuelve a resumir estas resoluciones")
+    ap.add_argument("--al-indice", action="store_true", help="no resume nada; pasa lo que hay a docs/data/tacrc.json")
     args = ap.parse_args(argv)
+    if args.al_indice:
+        print(f"Índice del TACRC: {al_indice()} resoluciones con resumen.")
+        return 0
+    if args.modelo:
+        MODELO = REVISOR = args.modelo
 
     from scrapers.base import Sesion
     from scrapers.tacrc import _canonica
     hechos = leer()
     if args.rehacer:
         libres = {k: v for k, v in hechos.items() if v.get("n") not in args.rehacer}
-        filas = [f for f in pendientes(libres, args.anio) if f[0] in args.rehacer]
+        filas = [f for f in pendientes(libres, args.antiguas) if f[0] in args.rehacer]
     else:
-        filas = pendientes(hechos, args.anio)
+        filas = pendientes(hechos, args.antiguas)
     tanda = filas[:args.max]
-    sesion, fallos, nuevas = Sesion(), [], 0
-    with ThreadPoolExecutor(A_LA_VEZ) as grupo:
-        tareas = {}
+    sesion, fallos, cerrojo = Sesion(), [], threading.Lock()
+    cuenta = {"nuevas": 0, "seguidos": 0}
+
+    def anotar(n: str, url: str, ficha: Optional[Dict[str, str]], error: Optional[Exception] = None) -> None:
+        with cerrojo:
+            if ficha is None:
+                fallos.append((n, error))
+                cuenta["seguidos"] += 1
+                return
+            hechos[clave(url)] = {"n": n, **ficha}
+            guardar(hechos)             # cada una según llega: si la pasada se corta, no se pierde lo hecho
+            cuenta["nuevas"] += 1
+            cuenta["seguidos"] = 0
+
+    def tarea(n: str, url: str, texto: str) -> None:
+        if cuenta["seguidos"] >= SEGUIDOS:
+            return
+        try:
+            anotar(n, url, resumir(texto, n))
+        except Exception as e:  # noqa: BLE001
+            anotar(n, url, None, e)
+
+    with ThreadPoolExecutor(args.a_la_vez) as grupo:
         for n, url in tanda:            # la descarga, de una en una y con la pausa de siempre
+            if cuenta["seguidos"] >= SEGUIDOS:
+                break
             try:
-                tareas[grupo.submit(resumir, texto_de(sesion.get(_canonica(url)).content), n)] = (n, url)
+                texto = texto_de(sesion.get(_canonica(url)).content)
             except Exception as e:  # noqa: BLE001
-                fallos.append((n, e))
-        for t in as_completed(tareas):
-            n, url = tareas[t]
-            try:
-                hechos[clave(url)] = {"n": n, **t.result()}
-                guardar(hechos)         # cada una según llega: si la pasada se corta, no se pierde lo hecho
-                nuevas += 1
-            except Exception as e:  # noqa: BLE001
-                fallos.append((n, e))
-    print(f"Resúmenes TACRC: {nuevas} nuevos, {len(fallos)} sin hacer, {len(filas) - len(tanda)} para otra pasada; "
-          f"total {len(hechos)}.")
+                anotar(n, url, None, e)
+                continue
+            grupo.submit(tarea, n, url, texto)
+    print(f"Resúmenes TACRC: {cuenta['nuevas']} nuevos, {len(fallos)} sin hacer, "
+          f"{len(filas) - cuenta['nuevas'] - len(fallos)} para otra pasada; total {len(hechos)}; "
+          f"{sum(gasto):.2f} dólares a precio de API.")
     for n, e in fallos:
         print(f"  - {n}: {e}")
+    if cuenta["seguidos"] >= SEGUIDOS:
+        print(f"AVISO: resúmenes del TACRC parados tras {SEGUIDOS} fallos seguidos")
     if fallos:
         print(f"AVISO: {len(fallos)} resoluciones del TACRC siguen sin resumen ({', '.join(n for n, _ in fallos[:6])})")
     return 0

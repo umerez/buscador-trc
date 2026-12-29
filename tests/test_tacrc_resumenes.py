@@ -39,6 +39,7 @@ class Comprobaciones(unittest.TestCase):
             self.assertEqual(tr.sentidos_del_fallo(tr.fallo(TEXTO % ("ACUERDA", verbo))), {sentido}, verbo)
         self.assertEqual(tr.sentidos_del_fallo("Primero. Inadmitir, por pérdida de su objeto, el recurso"),
                          {"inadmite", "objeto"})
+        self.assertIn("parcial", tr.sentidos_del_fallo("Primero. Estimar el recurso de A. Segundo. Desestimar el de B."))
 
     def test_cita_inventada_o_de_fuera_del_fallo(self):
         for cita in ("Desestimar íntegramente la reclamación", "procedía estimar el recurso", "", "Primero"):
@@ -57,6 +58,12 @@ class Comprobaciones(unittest.TestCase):
         self.assertTrue(tr.es_la_resolucion(DESESTIMA, "20/2026"))
         self.assertTrue(tr.es_la_resolucion("Resolución nº 1611\nSección 1ª", "1611/2026"))
         self.assertTrue(tr.es_la_resolucion("Resolución n.º 1822/2026", "1822/2026"))
+        for cabecera in ("Resolución nº1530/2023", "Resolución 1530/2023", "Resolución n°1530/2023"):
+            self.assertTrue(tr.es_la_resolucion(cabecera, "1530/2023"), cabecera)
+        self.assertFalse(tr.es_la_resolucion("Resolución nº 501/2017", "50/2017"))
+        errata = "Resolución nº 370/2025\nEn Madrid, a 26 de febrero de 2026"
+        self.assertTrue(tr.es_la_resolucion(errata, "370/2026"))
+        self.assertFalse(tr.es_la_resolucion(errata, "370/2024"))
         self.assertFalse(tr.es_la_resolucion(DESESTIMA, "21/2026"))
         self.assertFalse(tr.es_la_resolucion(DESESTIMA, "20/2025"))
 
@@ -81,6 +88,19 @@ class Proceso(unittest.TestCase):
         with mock.patch.object(tr, "pedir", return_value=BUENO), \
                 mock.patch.object(tr, "revisar", return_value=error), self.assertRaises(RuntimeError):
             tr.resumir(DESESTIMA, "20/2026")
+
+    def test_guarda_segun_llega_y_para_si_todo_falla(self):
+        filas = [(f"{i}/2026", f"https://x.es/{i}.pdf") for i in range(1, 41)]
+        for falla in (False, True):
+            with tempfile.TemporaryDirectory() as d, mock.patch.object(tr, "RUTA", Path(d) / "r.json"), \
+                    mock.patch.object(tr, "pendientes", return_value=filas), \
+                    mock.patch("scrapers.base.Sesion"), mock.patch.object(tr, "texto_de", return_value="x"), \
+                    mock.patch("builtins.print"), \
+                    mock.patch.object(tr, "resumir", side_effect=RuntimeError("límite") if falla else None,
+                                      return_value={"d": "Resumen"}) as r:
+                tr.main([])
+                self.assertEqual(len(tr.leer()), 0 if falla else 40)
+                self.assertLess(r.call_count, 41 if not falla else 12 + 5 + 1)
 
     def test_llega_al_indice_a_las_alertas_y_al_correo(self):
         with tempfile.TemporaryDirectory() as d:
