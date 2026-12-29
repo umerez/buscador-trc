@@ -32,11 +32,14 @@ import logging
 import math
 import re
 import sys
+from datetime import date, timedelta
 from typing import Optional
+from urllib.parse import urlsplit
 
+import requests
 from bs4 import BeautifulSoup
 
-from scrapers.base import Registro, Sesion, limpiar, numero, fecha_iso, absoluta, sin_acentos
+from scrapers.base import TIMEOUT, Registro, Sesion, limpiar, numero, fecha_iso, absoluta, sin_acentos, ya_indexada
 
 log = logging.getLogger("scrapers.cataluna")
 
@@ -150,6 +153,12 @@ def _registro_de_articulo(art, anio: int) -> Optional[Registro]:
     if not f:
         f = fecha_iso(titulo) or fecha_iso(re.sub(r".*,\s*", "", titulo) + f" de {anio}")
 
+    # Título con el año equivocado (la 27/2023 figura como «27/2022»): si la dirección de la ficha da el mismo número
+    # con el año de la fecha, vale ese.
+    mu = re.search(r"num\.?-0*(\d{1,4})-(\d{4})-", ficha["href"]) if ficha else None
+    if mu and f and f"{mu.group(1)}/{mu.group(2)}" == f"{n.split('/')[0]}/{f[:4]}":
+        n = f"{mu.group(1)}/{mu.group(2)}"
+
     desc_div = art.find("div", class_="descripcio")
     d = limpiar(desc_div.get_text(" ")) if desc_div else None
     if d and len(d) > MAX_DESCRIPCION:
@@ -168,8 +177,10 @@ def _registro_de_articulo(art, anio: int) -> Optional[Registro]:
     )
 
 
-def _listado(sesion: Sesion, anio: int) -> list[Registro]:
-    """Todos los artículos del año, en una petición con ``rows`` o, si no cuadra, paginando de 10 en 10."""
+def _listado(sesion: Sesion, anio: int, omitir=None) -> list[Registro]:
+    """Todos los artículos del año: en una petición con ``rows``; si no cuadra con el contador, por tramos de fechas
+    y, para las fichas que el buscador no llega a enseñar, por su dirección. Se cuadra por fichas, porque una misma
+    resolución puede tener dos (la 65/2024)."""
     html = _pagina_listado(sesion, anio, rows=ROWS_MAX)
     soup = BeautifulSoup(html, "lxml")
     total = _contador(soup)
@@ -187,25 +198,6 @@ def _listado(sesion: Sesion, anio: int) -> list[Registro]:
         html = _pagina_listado(sesion, anio, rows=total + 50)
         soup = BeautifulSoup(html, "lxml")
         arts = _articulos(soup)
-    if total is not None and len(arts) < total:
-        log.info("%d: rows=%d devolvió %d de %d; paginando de %d en %d", anio, ROWS_MAX, len(arts), total, POR_PAGINA, POR_PAGINA)
-        # La paginación no es estable (el orden cambia entre peticiones y algunos artículos se repiten o se
-        # saltan), así que se dan hasta tres pasadas y se unen; la deduplicación de abajo quita los repetidos.
-        arts = []
-        for pasada in range(1, 4):
-            for pagina in range(1, math.ceil(total / POR_PAGINA) + 1):
-                soup = BeautifulSoup(_pagina_listado(sesion, anio, pagina=pagina), "lxml")
-                nuevos = _articulos(soup)
-                if not nuevos:
-                    # alguna página intermedia llega vacía por capricho del servidor (2026, página 37): seguir
-                    log.debug("%d: página %d vacía", anio, pagina)
-                    continue
-                arts.extend(nuevos)
-            distintos = {a.find("a", href=True)["href"] for a in arts if a.find("a", href=True)}
-            if len(distintos) >= total:
-                break
-            log.info("%d: pasada %d de paginación, %d artículos distintos de %d", anio, pasada, len(distintos), total)
-
     registros: dict[str, Registro] = {}
 
     def _fusionar(articulos) -> None:
@@ -233,31 +225,147 @@ def _listado(sesion: Sesion, anio: int) -> list[Registro]:
                     if not getattr(previo, campo) and getattr(reg, campo):
                         setattr(previo, campo, getattr(reg, campo))
 
+    INCOMPLETOS.discard(anio)
+    vistas = {_href(a) for a in arts}
     _fusionar(arts)
-    if total is not None and len(registros) < total:
-        # El año entero no cuadra con el contador (2026: 394 declarados, 384 obtenidos de forma estable en tres
-        # pasadas). Se relee mes a mes: cada mes cabe de sobra en una petición con ``rows`` y no depende de la
-        # paginación inestable. Si algún mes no devuelve nada con ``rows``, se pagina ese mes de 10 en 10.
-        log.info("%d: faltan %d según el contador; se relee mes a mes", anio, total - len(registros))
+    if total is not None and len(vistas) < total:
+        # Alguna ficha rompe la página de resultados del tribunal: cualquier búsqueda que la incluya da error. Se parte
+        # el año en tramos cada vez más cortos para aislarla y leer las demás.
+        log.info("%d: leídas %d de %d; se relee por tramos", anio, len(vistas), total)
         for mes in range(1, 13):
-            ini = f"01/{mes:02d}/{anio}"
-            fin = f"{calendar.monthrange(anio, mes)[1]:02d}/{mes:02d}/{anio}"
-            soup = BeautifulSoup(_pagina_listado(sesion, anio, rows=ROWS_MAX, ini=ini, fin=fin), "lxml")
-            articulos = _articulos(soup)
-            n_mes = _contador(soup)
-            if not articulos and n_mes is None:
-                soup = BeautifulSoup(_pagina_listado(sesion, anio, ini=ini, fin=fin), "lxml")
-                n_mes = _contador(soup)
-                articulos = list(_articulos(soup))
-                for pagina in range(2, math.ceil((n_mes or 0) / POR_PAGINA) + 1):
-                    articulos.extend(_articulos(BeautifulSoup(_pagina_listado(sesion, anio, pagina=pagina, ini=ini, fin=fin), "lxml")))
+            articulos = _leer_tramo(sesion, anio, date(anio, mes, 1), date(anio, mes, calendar.monthrange(anio, mes)[1]))
+            vistas |= {_href(a) for a in articulos}
             _fusionar(articulos)
-    if total is not None and len(registros) < total:
-        numeros = sorted(int(r.n.split("/")[0]) for r in registros.values() if r.k is None and r.n.split("/")[0].isdigit())
-        ausentes = [i for i in range(numeros[0], numeros[-1] + 1) if i not in set(numeros)] if numeros else []
+    if total is not None and len(vistas) < total:
+        # La paginación de 10 en 10 del año entero salva las que comparten página con la ficha rota en su tramo.
+        log.info("%d: leídas %d de %d; se pagina el año de %d en %d", anio, len(vistas), total, POR_PAGINA, POR_PAGINA)
+        for pagina in range(1, math.ceil(total / POR_PAGINA) + 1):
+            articulos = _articulos(BeautifulSoup(_pagina_listado(sesion, anio, pagina=pagina), "lxml"))
+            vistas |= {_href(a) for a in articulos}
+            _fusionar(articulos)
+            if len(vistas) >= total:
+                break
+    if total is not None and len(vistas) < total:
+        halladas = _buscar_ausentes(sesion, anio, list(registros.values()), total - len(vistas))
+        for reg in halladas:
+            vistas.add(urlsplit(reg.url).path)
+            if omitir and reg.clave() in omitir:
+                reg.d = None        # el índice ya tiene el resumen del listado, más completo que las palabras clave
+            registros.setdefault(reg.clave(), reg)
+    if total is not None and len(vistas) < total:
+        INCOMPLETOS.add(anio)
+        ausentes = _numeros_ausentes(list(registros.values()), anio, "resolucion")
         log.warning("%d: el contador dice %d y se han obtenido %d registros únicos (números de resolución ausentes: %s)",
-                    anio, total, len(registros), ausentes[:20])
+                    anio, total, len(vistas), ausentes[:20])
     return list(registros.values())
+
+
+def _href(art) -> str:
+    a = next((a for a in art.find_all("a", href=True) if "/cercador-resolucions/resolucio/" in a["href"]), None)
+    return urlsplit(a["href"]).path if a else str(id(art))
+
+
+def _leer_tramo(sesion: Sesion, anio: int, ini: date, fin: date) -> list:
+    """Artículos fechados en [ini, fin]. Si la búsqueda da error se parte por la mitad; en un solo día, se junta lo
+    que devuelven las búsquedas de pocos resultados, que se salvan cuando la ficha rota no entra en ellas."""
+    def pedir(**kw):
+        soup = BeautifulSoup(_pagina_listado(sesion, anio, ini=f"{ini:%d/%m/%Y}", fin=f"{fin:%d/%m/%Y}", **kw), "lxml")
+        return _contador(soup), list(_articulos(soup))
+
+    total, arts = pedir(rows=ROWS_MAX)
+    if total is not None and len({_href(a) for a in arts}) >= total:
+        return arts
+    if ini < fin:
+        mitad = ini + (fin - ini) // 2
+        return _leer_tramo(sesion, anio, ini, mitad) + _leer_tramo(sesion, anio, mitad + timedelta(days=1), fin)
+    total, mas = pedir()
+    arts += mas
+    for pagina in range(2, math.ceil((total or 0) / POR_PAGINA) + 1):
+        arts += pedir(pagina=pagina)[1]
+    # `rows` admite cualquier tamaño: el mayor que no da error enseña todas las anteriores a la ficha rota
+    for rows in range(1 if total is None else POR_PAGINA + 1, min(total or 40, 40) + 1):
+        _, mas = pedir(rows=rows)
+        if not mas:
+            break
+        arts += mas
+    return arts
+
+
+_MESES = ["de-gener", "de-febrer", "de-marc", "dabril", "de-maig", "de-juny", "de-juliol", "dagost", "de-setembre",
+          "doctubre", "de-novembre", "de-desembre"]
+MAX_FICHAS_AUSENTES = 300
+INCOMPLETOS: set[int] = set()     # años cuya última lectura no llegó al contador: el índice conserva lo que ya tenía
+
+
+def _numeros_ausentes(registros: list[Registro], anio: int, k: str, margen: int = 0) -> list[int]:
+    """Huecos en la numeración del año, más los `margen` números siguientes al último."""
+    nums = {int(r.n.split("/")[0]) for r in registros if r.k == k and r.n.endswith(f"/{anio}")}
+    return [i for i in range(1, max(nums) + margen + 1) if i not in nums] if nums else []
+
+
+def _urls_posibles(k: str, num: int, dia: date) -> list[str]:
+    """Direcciones que da el tribunal a la ficha: «Resolucio-num.-461-2026-de-18-de-novembre», «…-d11-de-juny»."""
+    base = f"{BASE}/ca/contacte/tccsp/cercador-resolucions/resolucio/{'Acord' if k == 'acuerdo' else 'Resolucio'}-num."
+    nums = [str(num)] + ([f"{num:03d}"] if num < 100 else [])      # a principios de 2023: «num.-001-2023»
+    d, mes = dia.day, _MESES[dia.month - 1]
+    dias = [f"d{d}" if d in (1, 11) else f"de-{d}"] + ([f"de-{d:02d}"] if d < 10 else [])
+    return [f"{base}-{n}-{dia.year}-{x}-{mes}" for n in nums for x in dias]
+
+
+def _buscar_ausentes(sesion: Sesion, anio: int, registros: list[Registro], faltan: int) -> list[Registro]:
+    """Fichas que el buscador no enseña pero que existen: se prueba la dirección de cada número que falta con las
+    fechas de las resoluciones de número vecino. Para al completar `faltan` o agotar MAX_FICHAS_AUSENTES."""
+    if not hasattr(sesion, "s"):    # sesiones de prueba sin HTTP
+        return []
+    halladas: list[Registro] = []
+    pruebas = 0
+    for k in ("resolucion", "acuerdo"):
+        fechas = {int(r.n.split("/")[0]): r.f for r in registros if r.k == k and r.f and r.n.endswith(f"/{anio}")}
+        todas = sorted({r.f for r in registros if r.f and r.f[:4] == str(anio)})
+        for num in _numeros_ausentes(registros, anio, k, min(faltan, 5)):
+            antes = next((fechas[i] for i in range(num - 1, 0, -1) if i in fechas), todas[0])
+            despues = next((fechas[i] for i in range(num + 1, max(fechas) + 1) if i in fechas), todas[-1])
+            candidatas = [f for f in todas if antes <= f <= despues] or [antes]
+            # primero las dos fechas vecinas; los acuerdos son pocos y pueden tener muchas fechas en medio
+            candidatas = list(dict.fromkeys([candidatas[0], candidatas[-1]] + candidatas))[:12]
+            for url in (u for f in candidatas for u in _urls_posibles(k, num, date.fromisoformat(f))):
+                if len(halladas) >= faltan or pruebas >= MAX_FICHAS_AUSENTES:
+                    break
+                pruebas += 1
+                reg = _registro_de_ficha(sesion, url, k, num, anio)
+                if reg:
+                    halladas.append(reg)
+                    break
+    log.info("%d: fichas que el buscador no enseña, recuperadas por su dirección (%d pruebas): %s",
+             anio, pruebas, [(r.k, r.n) for r in halladas])
+    return halladas
+
+
+def _registro_de_ficha(sesion: Sesion, url: str, k: str, num: int, anio: int) -> Optional[Registro]:
+    """Registro a partir de la ficha, o None si no existe o no es la del número buscado."""
+    global _peticiones
+    _peticiones += 1
+    sesion._espera()
+    try:
+        r = sesion.s.get(url, timeout=TIMEOUT)
+    except requests.RequestException as e:
+        log.info("ficha %s: %s", url, e)
+        return None
+    if r.status_code != 200:
+        return None
+    r.encoding = "utf-8"
+    soup = BeautifulSoup(r.text, "lxml")
+    titulo = limpiar(soup.title.get_text()) if soup.title else ""
+    m = re.search(r"(Resoluci[oó]|Acord)\s+n[uú]m\.?\s*0*(\d+)\s*/+\s*(\d{4}),?\s*(.*?)(?:\s*\.\s*Contractaci|$)", titulo or "", re.I)
+    if not m or (int(m.group(2)), int(m.group(3))) != (num, anio) or (m.group(1).lower() == "acord") != (k == "acuerdo"):
+        return None
+    reg = Registro(t=TRIBUNAL["id"], n=f"{num}/{anio}", k=k, url=url)
+    detalle = soup.find("div", id="detall") or soup
+    f = re.search(r"\b(\d{1,2}/\d{1,2}/%d)\b" % anio, detalle.get_text(" "))
+    reg.f = fecha_iso(f.group(1)) if f else fecha_iso(f"{m.group(4)} de {anio}")
+    reg.d = _valor_tras(detalle, "Paraula/es clau:")
+    _volcar_ficha(reg, soup)
+    return reg
 
 
 # ---------------------------------------------------------------- ficha
@@ -292,8 +400,10 @@ def _clasificar_claves(claves: Optional[str]):
 
 
 def _completar_con_ficha(sesion: Sesion, reg: Registro) -> None:
-    html = _get(sesion, reg.url)
-    soup = BeautifulSoup(html, "lxml")
+    _volcar_ficha(reg, BeautifulSoup(_get(sesion, reg.url), "lxml"))
+
+
+def _volcar_ficha(reg: Registro, soup: BeautifulSoup) -> None:
     detalle = soup.find("div", id="detall") or soup
 
     sentit = _valor_tras(detalle, "Sentit de la resolució:")
@@ -318,6 +428,17 @@ def _completar_con_ficha(sesion: Sesion, reg: Registro) -> None:
             reg.pdf = absoluta(BASE, a_pdf["href"])
 
 
+def fusionar(viejo: dict, nuevo: dict) -> dict:
+    """Registro ya indexado (`viejo`) refrescado con el listado. Se conservan el PDF y, si la ficha no se ha vuelto a
+    abrir (`nuevo` sin recurso), el sentido que dio la ficha: el del listado es aproximado («Estimació»)."""
+    r = {**viejo, **nuevo}
+    if viejo.get("pdf"):
+        r["pdf"] = viejo["pdf"]
+    if viejo.get("s") and not nuevo.get("r"):
+        r["s"] = viejo["s"]
+    return r
+
+
 # ---------------------------------------------------------------- interfaz
 
 def listar(anio: int, sesion: Optional[Sesion] = None, fichas: bool = True, omitir=None) -> list[Registro]:
@@ -327,10 +448,10 @@ def listar(anio: int, sesion: Optional[Sesion] = None, fichas: bool = True, omit
     (1 petición por registro). Con ``fichas=False`` solo se consulta el listado (n, f, d, s aproximado, pdf, url).
     """
     sesion = sesion or Sesion(encoding="utf-8")
-    registros = _listado(sesion, anio)
+    registros = _listado(sesion, anio, omitir)
     if fichas:
         for i, reg in enumerate(registros, 1):
-            if not reg.url or (omitir and reg.clave() in omitir):
+            if not reg.url or reg.r or ya_indexada(omitir, reg):
                 continue
             try:
                 _completar_con_ficha(sesion, reg)

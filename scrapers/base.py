@@ -191,6 +191,16 @@ def absoluta(base: str, href: str) -> str:
 
 # ---------------------------------------------------------------- persistencia
 
+def ya_indexada(omitir, reg: Registro) -> bool:
+    """¿Está la resolución en el índice con esta misma ficha? `omitir` es un conjunto de claves o un diccionario
+    clave → url de la ficha indexada. Si la ficha es otra, los datos guardados pueden ser de otra resolución y hay
+    que abrirla."""
+    if not omitir or reg.clave() not in omitir:
+        return False
+    url = omitir.get(reg.clave()) if isinstance(omitir, dict) else None
+    return not url or not reg.url or url == reg.url
+
+
 def guardar(registros: Iterable[Registro], ruta) -> int:
     datos = [r.limpio() for r in registros]
     with open(ruta, "w", encoding="utf-8") as f:

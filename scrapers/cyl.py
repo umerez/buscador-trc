@@ -19,6 +19,9 @@ con paginación `.nodos,OFFSET,10` (verificado el 11/10/2026):
   no aporta nada sobre el listado anual y no se usa.
 - Las fichas de los primeros años traen además «Tipo de procedimiento» (en realidad el objeto del contrato) y
   el tipo de resolución en minúsculas («desestimatoria»); se normaliza la inicial.
+- El año de la resolución es el de la carpeta (`resoluciones-ano-AAAA`), no el del final de la dirección: siete fichas
+  lo llevan mal (`resoluciones-ano-2021/resolucion-196-2022` es la 196/2021, por su fecha, su recurso y su PDF) y
+  pisaban a la del mismo número del otro año. La 45/2023 lleva además un sufijo (`resolucion-45-2023-b375`).
 - TLS: www.cccyl.es no envía el certificado intermedio (Sectigo Public Server Authentication CA DV R36). curl y
   los navegadores lo resuelven por AIA, pero el OpenSSL de Python no, y `requests` falla con
   CERTIFICATE_VERIFY_FAILED. `_preparar_ssl()` lo rodea sin tocar base.py: descarga el intermedio de la URL
@@ -39,7 +42,7 @@ from urllib.parse import urlparse
 import requests
 from bs4 import BeautifulSoup
 
-from scrapers.base import Registro, Sesion, limpiar, numero, fecha_iso, absoluta
+from scrapers.base import Registro, Sesion, limpiar, numero, fecha_iso, absoluta, ya_indexada
 
 log = logging.getLogger("scrapers.cyl")
 
@@ -61,7 +64,7 @@ TRIBUNAL = {
 }
 
 POR_PAGINA = 10
-RE_FICHA = re.compile(r"/resoluciones-ano-(\d{4})/resolucion-(\d{1,4})-(\d{4})/?$")
+RE_FICHA = re.compile(r"/resoluciones-ano-(\d{4})/resolucion-(\d{1,4})-(\d{4})(?:-[a-z0-9]+)?/?$")
 
 
 # ---------------------------------------------------------------- TLS (cadena incompleta del servidor)
@@ -268,7 +271,7 @@ def listar(anio: int, sesion: Optional[Sesion] = None, fichas: bool = True, omit
     vistos: set[str] = set()
     for it in items:
         m = RE_FICHA.search(it["url"])
-        n = numero(f"{m.group(2)}/{m.group(3)}") if m else numero(it["titulo"], anio)
+        n = numero(f"{m.group(2)}/{m.group(1)}") if m else numero(it["titulo"], anio)
         reg = Registro(t=TRIBUNAL["id"], n=n, d=it["d"], pdf=it["pdf"], url=it["url"])
         if reg.clave() in vistos:
             log.warning("TARCCYL %d: resolución repetida en el listado: %s", anio, reg.n)
@@ -277,7 +280,7 @@ def listar(anio: int, sesion: Optional[Sesion] = None, fichas: bool = True, omit
         registros.append(reg)
     if fichas:
         for i, reg in enumerate(registros, 1):
-            if omitir and reg.clave() in omitir:   # ya indexada: el orquestador conserva sus campos de ficha
+            if ya_indexada(omitir, reg):   # ya indexada: el orquestador conserva sus campos de ficha
                 continue
             _completar_con_ficha(reg, sesion)
             if i % 25 == 0:

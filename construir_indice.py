@@ -155,6 +155,16 @@ def sanear(registros: list[dict], hoy: date | None = None) -> list[dict]:
                 if nueva and date.fromisoformat(nueva).toordinal() <= limite:
                     log.info("saneado %s %s: fecha %s → %s", r["t"], r["n"], r["f"], nueva)
                     r["f"] = nueva
+        # C2) fecha del año siguiente o anterior al del número, con el PDF de acuerdo con el número: se corrige solo si con
+        #     el año del número encaja entre las fechas de sus vecinas (hay resoluciones de diciembre firmadas en enero)
+        if r.get("f") and abs(int(r["f"][:4]) - an) == 1 and pista == (num, an):
+            tabla = vecinas.get((r["t"], an), {})
+            ant = [tabla[i] for i in range(num - 1, max(num - 4, 0), -1) if i in tabla]
+            pos = [tabla[i] for i in range(num + 1, num + 4) if i in tabla]
+            nueva = f"{an}{r['f'][4:]}"
+            if ant and pos and ant[0] <= nueva <= pos[0]:
+                log.info("saneado %s %s: fecha %s → %s (encaja con las vecinas)", r["t"], r["n"], r["f"], nueva)
+                r["f"] = nueva
         # D) fecha futura aunque sea del mismo año del número (12/03 leída como 03/12): se corrige solo si intercambiar
         #    día y mes la deja en el pasado Y encaja entre las fechas de las resoluciones de número anterior y posterior;
         #    si no, se deja y se avisa
@@ -203,6 +213,7 @@ def actualizar_tribunal(tid: str, anios: list[int], estado: dict) -> dict:
     existentes = leer_json(ruta, [])
     por_clave = {f"{r['t']}|{r.get('k', 'resolucion')}|{r['n']}": r for r in existentes}
     originales = dict(por_clave)
+    ajenas: dict[str, dict] = {}
     t0 = time.monotonic()
     resumen = {"ok": True, "anios": {}, "error": None}
     sesion = None
@@ -222,7 +233,7 @@ def actualizar_tribunal(tid: str, anios: list[int], estado: dict) -> dict:
         try:
             if acepta_omitir:
                 # Scrapers con ficha por registro: no reabren las fichas ya indexadas; sus campos se conservan abajo.
-                nuevos = mod.listar(anio, sesion, omitir=set(antiguos_anio))
+                nuevos = mod.listar(anio, sesion, omitir={k: por_clave[k].get("url") for k in antiguos_anio})
             else:
                 nuevos = mod.listar(anio, sesion) if sesion is not None else mod.listar(anio)
         except Exception as e:  # noqa: BLE001
@@ -267,6 +278,9 @@ def actualizar_tribunal(tid: str, anios: list[int], estado: dict) -> dict:
                 # lo indexado al empezar, aunque una pasada de otro año de esta misma ejecución ya lo haya retirado
                 viejo = por_clave.get(k) or originales.get(k)
                 if viejo:
+                    if r.get("url") and viejo.get("url") != r["url"] and (r.get("r") or r.get("s")):
+                        # otra ficha, y ya leída: los datos de la anterior podían ser de otra resolución
+                        viejo = {c: v for c, v in viejo.items() if c not in ("r", "s", "o", "a", "c", "pdf")}
                     if fusionar:
                         r = fusionar(viejo, r)
                     else:
@@ -281,12 +295,25 @@ def actualizar_tribunal(tid: str, anios: list[int], estado: dict) -> dict:
             resumen["ok"] = False
             resumen["error"] = f"{anio}: recuento sospechoso ({len(nuevos_d)} < {len(antiguos_anio)})"
             continue
+        if anio in getattr(mod, "INCOMPLETOS", ()):
+            # Lectura incompleta: lo indexado que hoy no ha salido se conserva.
+            obtenidas = {f"{r['t']}|{r.get('k', 'resolucion')}|{r['n']}" for r in nuevos_d}
+            conservadas = [k for k in antiguos_anio if k not in obtenidas]
+            if conservadas:
+                log.info("%s %d: lectura incompleta; se conservan %d ya indexadas", tid, anio, len(conservadas))
+            antiguos_anio = [k for k in antiguos_anio if k in obtenidas]
         for k in antiguos_anio:
             del por_clave[k]
         for r in nuevos_d:
-            por_clave[f"{r['t']}|{r.get('k', 'resolucion')}|{r['n']}"] = r
+            k = f"{r['t']}|{r.get('k', 'resolucion')}|{r['n']}"
+            por_clave[k] = r
+            if anio_de(r["n"]) != anio:
+                ajenas[k] = r
         resumen["anios"][str(anio)] = {"registros": len(nuevos_d)}
         log.info("%s %d: %d registros", tid, anio, len(nuevos_d))
+    # Las que salieron en el listado de otro año (fecha con el año mal) no se pierden al rehacer después el suyo.
+    for k, r in ajenas.items():
+        por_clave.setdefault(k, r)
     registros = sorted(sanear(list(por_clave.values())), key=orden, reverse=True)
     escribir_json(ruta, registros)
     resumen["total"] = len(registros)

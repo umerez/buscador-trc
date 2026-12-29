@@ -26,6 +26,11 @@ Estrategia (comprobada el 19/12/2026):
 - Orden inestable (corregido el 17/10/2026 en el portal antiguo; se mantiene por prudencia): con muchas
   resoluciones el mismo día la paginación podía repetir unas filas y saltar otras. `listar` lee por meses y,
   si un rango no cuadra con su contador, lo relee y lo parte hasta llegar a un día.
+- Erratas del tribunal (comprobadas ficha a ficha el 29/12/2026). El contador cuenta fichas y una resolución puede
+  tener dos, así que la lectura se cuadra por ficha y no por número. Después `_resolver` corrige los números: hay
+  fichas tituladas con el número del expediente (la 205/2026 figura como 161/2026) o con otro número; el nombre del
+  PDF lleva el bueno. Y `_buscar_ausentes` abre la ficha de los números que faltan en la serie, porque las que
+  tienen el año de la fecha equivocado no salen al buscar por fechas (la 176/2026 está fechada en 2020).
 - Rodeo a `Sesion`: `Sesion._pedir` reintenta tres veces (con esperas de 2+4+6 s) también los errores
   4xx, que son definitivos. Para las fichas se usa `_get_ficha`, que hace la petición directa con la
   misma pausa y solo delega en `Sesion.texto` (con reintentos) ante errores de red o 5xx.
@@ -39,13 +44,13 @@ import re
 import sys
 from datetime import date, timedelta
 from typing import Dict, List, Optional
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import unquote, urlsplit, urlunsplit
 
 from bs4 import BeautifulSoup
 
 import requests
 
-from scrapers.base import TIMEOUT, Registro, Sesion, limpiar, numero, fecha_iso, absoluta
+from scrapers.base import TIMEOUT, Registro, Sesion, limpiar, numero, fecha_iso, absoluta, ya_indexada
 
 log = logging.getLogger("scrapers.madrid")
 
@@ -155,6 +160,46 @@ def _n_de_url(url: Optional[str]) -> Optional[str]:
     return f"{int(m.group(1))}/{m.group(2)}" if m else None
 
 
+_RE_PDF_RES = re.compile(r"resoluci[oó]n[^\d]{0,8}(\d{1,4})[-_](20\d{2})(?!\d)", re.I)
+_RE_PDF_EXP = re.compile(r"exp[a-z]*[^\da-z]{0,3}(\d{1,4})[-_]+(20\d{2})(?!\d)", re.I)
+
+
+def _del_pdf(pdf: Optional[str], patron) -> Optional[str]:
+    """Número de la resolución o del expediente («205/2026») que lleva el nombre del PDF."""
+    m = patron.search(unquote(pdf.rsplit("/", 1)[-1])) if pdf else None
+    return f"{int(m.group(1))}/{m.group(2)}" if m else None
+
+
+def _resolver(filas: List[Registro]) -> List[Registro]:
+    """Una resolución por número a partir de las fichas leídas.
+
+    El número del PDF sustituye al del título solo si el año del PDF es el de la fecha y consta que el título está
+    mal: es el número del expediente, lo lleva también otra ficha cuyo PDF sí cuadra, o es de otro año. Si el número
+    del PDF ya lo tiene otra ficha, es la misma resolución publicada dos veces y se descarta.
+    """
+    titulos = {r.n for r in filas}
+    cuadran = {r.n for r in filas if _del_pdf(r.pdf, _RE_PDF_RES) == r.n}
+    buenas: List[Registro] = []
+    for r in filas:
+        n_pdf = _del_pdf(r.pdf, _RE_PDF_RES)
+        if n_pdf and n_pdf.split("/")[0] != r.n.split("/")[0] and n_pdf[-4:] == (r.f or "")[:4]:
+            es_exp = _del_pdf(r.pdf, _RE_PDF_EXP) == r.n
+            if es_exp or r.n in cuadran or r.n[-4:] != n_pdf[-4:]:
+                if n_pdf in titulos:
+                    log.info("madrid: la ficha %s (título %s) repite la %s", r.url, r.n, n_pdf)
+                    continue
+                log.info("madrid: la ficha %s, titulada %s, es la %s según su PDF", r.url, r.n, n_pdf)
+                titulos.add(n_pdf)
+                r = Registro(**{**r.__dict__, "n": n_pdf})
+        buenas.append(r)
+    # Con dos fichas del mismo número va primero la que tiene el PDF que cuadra y, después, la que tiene PDF.
+    buenas.sort(key=lambda r: (_del_pdf(r.pdf, _RE_PDF_RES) != r.n, not r.pdf))
+    acumulado: Dict[str, Registro] = {}
+    for r in buenas:
+        _anadir(acumulado, r)
+    return list(acumulado.values())
+
+
 def _anadir(acumulado: Dict[str, Registro], reg: Registro) -> None:
     """Suma `reg` al acumulado. Si su número ya está con otra ficha (dos filas con el mismo título), se prueba con el
     número del alias de su ficha; si tampoco sirve, es la misma fila leída otra vez y se ignora."""
@@ -165,7 +210,7 @@ def _anadir(acumulado: Dict[str, Registro], reg: Registro) -> None:
         return
     if reg.url and previo.url and reg.url != previo.url:
         n_url = _n_de_url(reg.url)
-        if n_url and n_url != reg.n:
+        if n_url and n_url != reg.n and _del_pdf(reg.pdf, _RE_PDF_RES) != reg.n:
             alt = Registro(**{**reg.__dict__, "n": n_url})
             if alt.clave() not in acumulado:
                 log.info("madrid: dos filas con el título %s; la de la ficha %s se guarda como %s", reg.n, reg.url, n_url)
@@ -173,7 +218,7 @@ def _anadir(acumulado: Dict[str, Registro], reg: Registro) -> None:
 
 
 def _leer_paginas(ses: Sesion, anio: int, ini: date, fin: date, acumulado: Dict[str, Registro]):
-    """Recorre la paginación del rango [ini, fin] y suma a `acumulado` las filas nuevas. Devuelve el total declarado.
+    """Recorre la paginación del rango [ini, fin] y suma a `acumulado` (por ficha) las filas nuevas. Devuelve el total declarado.
 
     No corta cuando una página no aporta nada nuevo: con un orden inestable una página puede repetir filas y la
     siguiente traer las que faltaban. Se acota por el total declarado (más una página de margen) y por MAX_PAGINAS.
@@ -188,7 +233,7 @@ def _leer_paginas(ses: Sesion, anio: int, ini: date, fin: date, acumulado: Dict[
             reg = _fila(art, anio)
             if reg is None:
                 continue
-            _anadir(acumulado, reg)
+            acumulado.setdefault(reg.url, reg)
         if not filas or len(filas) < POR_PAGINA:
             break
         if total is not None and page + 1 >= math.ceil(total / POR_PAGINA) + 1:
@@ -243,13 +288,14 @@ def _metadato(soup: BeautifulSoup, etiqueta: str) -> Optional[str]:
     return None
 
 
-def _get_ficha(ses: Sesion, url: str) -> Optional[str]:
+def _get_ficha(ses: Sesion, url: str, avisar: bool = True) -> Optional[str]:
     """HTML de la ficha, o None si el servidor responde 4xx (sin reintentos: un 404 es definitivo)."""
     try:
         ses._espera()  # misma pausa que el resto de peticiones
         r = ses.s.get(url, timeout=TIMEOUT)
         if 400 <= r.status_code < 500:
-            log.warning("ficha %s: %d", url, r.status_code)
+            if avisar:
+                log.warning("ficha %s: %d", url, r.status_code)
             return None
         if r.status_code < 400:
             if ses.encoding:
@@ -276,7 +322,11 @@ def _completar(reg: Registro, ses: Sesion) -> bool:
     if html is None:
         reg.url = None
         return False
-    soup = _sopa(html)
+    _volcar_ficha(reg, _sopa(html))
+    return True
+
+
+def _volcar_ficha(reg: Registro, soup: BeautifulSoup) -> None:
 
     exp = _metadato(soup, "Nº de expediente")
     if exp:
@@ -300,7 +350,32 @@ def _completar(reg: Registro, ses: Sesion) -> bool:
     doc = soup.select_one("a.node-resolution__download-link[href]")
     if doc is not None:
         reg.pdf = _pdf_limpio(doc["href"])
-    return True
+    if reg.r == reg.n:      # título y expediente cambiados entre sí en la ficha: el PDF lleva el expediente
+        reg.r = _del_pdf(reg.pdf, _RE_PDF_EXP) or reg.r
+
+
+def _buscar_ausentes(ses: Sesion, anio: int, registros: List[Registro], fichas_vistas) -> List[Registro]:
+    """Abre la ficha de los números que faltan en la serie del año. Solo vale si su título y su PDF son de ese número."""
+    nums = {int(r.n.split("/")[0]) for r in registros if r.n.endswith(f"/{anio}")}
+    ausentes = [i for i in range(1, max(nums) + 1) if i not in nums] if nums else []
+    halladas: List[Registro] = []
+    for i in ausentes:
+        url = f"{BASE}/info/tacp/resolucion/{i:03d}{anio}"
+        if url in fichas_vistas:
+            continue
+        html = _get_ficha(ses, url, avisar=False)
+        if html is None:
+            continue
+        soup = _sopa(html)
+        n = f"{i}/{anio}"
+        titulo = re.match(r"\s*(\d{1,4})\s*/\s*(\d{4})", soup.title.get_text() if soup.title else "")
+        reg = Registro(t=TRIBUNAL["id"], n=n, url=url)
+        _volcar_ficha(reg, soup)
+        if titulo and f"{int(titulo.group(1))}/{titulo.group(2)}" == n and _del_pdf(reg.pdf, _RE_PDF_RES) in (None, n):
+            halladas.append(reg)
+    log.info("madrid %d: %d números ausentes de la serie; recuperadas por su ficha: %s",
+             anio, len(ausentes), [r.n for r in halladas])
+    return halladas
 
 
 # ---------------------------------------------------------------- fusión con el índice
@@ -339,11 +414,11 @@ def listar(anio: int, sesion: Optional[Sesion] = None, fichas: bool = True, omit
     for ini, fin in _meses(anio):
         for k, reg in _leer_rango(ses, anio, ini, fin, incompletos).items():
             vistos.setdefault(k, reg)
-    registros: List[Registro] = list(vistos.values())
+    registros = _resolver(list(vistos.values()))
     if not registros:
         log.info("madrid %d: sin resultados", anio)
         return []
-    log.info("madrid %d: %d resoluciones leídas", anio, len(registros))
+    log.info("madrid %d: %d fichas leídas, %d resoluciones", anio, len(vistos), len(registros))
 
     if incompletos:
         resumen = ", ".join(f"{d.isoformat()} ({leidas}/{decl})" for d, leidas, decl in incompletos[:8])
@@ -357,11 +432,12 @@ def listar(anio: int, sesion: Optional[Sesion] = None, fichas: bool = True, omit
 
     if fichas:
         for i, reg in enumerate(registros, 1):
-            if omitir and reg.clave() in omitir:   # ya indexada: el orquestador conserva sus campos de ficha
+            if ya_indexada(omitir, reg):   # ya indexada: el orquestador conserva sus campos de ficha
                 continue
             _completar(reg, ses)
             if i % 50 == 0:
                 log.info("madrid %d: %d/%d fichas", anio, i, len(registros))
+        registros += _buscar_ausentes(ses, anio, registros, vistos)
 
     return registros
 
