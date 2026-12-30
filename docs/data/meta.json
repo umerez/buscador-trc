@@ -1,6 +1,6 @@
 {
- "actualizado": "2026-12-29T09:01:02+00:00",
- "total": 32464,
+ "actualizado": "2026-12-30T02:34:55+00:00",
+ "total": 32486,
  "tribunales": [
   {
    "id": "tacrc",
@@ -12,7 +12,7 @@
    "desde": 2011,
    "documento": "Resolución",
    "parcial": "El buscador oficial del TACRC exige una comprobación anti-robots que impide indexarlo. Este índice solo contiene las resoluciones cuyos PDF conservan los archivos públicos de la web (Wayback Machine y Common Crawl) y las que anuncia desde octubre de 2026 el servicio de avisos de novedades de hacienda.gob.es. Para el resto, use el buscador oficial o el localizador de PDF.",
-   "total": 2746,
+   "total": 2756,
    "anios": {
     "2011": 125,
     "2012": 284,
@@ -29,7 +29,7 @@
     "2023": 132,
     "2024": 97,
     "2025": 59,
-    "2026": 79
+    "2026": 89
    },
    "fichero": "data/tacrc.json"
   },
@@ -154,7 +154,7 @@
    "idioma": "es",
    "desde": 2013,
    "documento": "Acuerdo",
-   "total": 1128,
+   "total": 1130,
    "anios": {
     "2013": 26,
     "2014": 32,
@@ -169,7 +169,7 @@
     "2023": 92,
     "2024": 70,
     "2025": 103,
-    "2026": 123
+    "2026": 125
    },
    "fichero": "data/navarra.json"
   },
@@ -205,7 +205,7 @@
    "idioma": "es",
    "desde": 2011,
    "documento": "Acuerdo",
-   "total": 2004,
+   "total": 2012,
    "anios": {
     "2011": 32,
     "2012": 59,
@@ -222,7 +222,7 @@
     "2023": 132,
     "2024": 159,
     "2025": 222,
-    "2026": 237
+    "2026": 245
    },
    "fichero": "data/aragon.json"
   },
@@ -265,7 +265,7 @@
    "idioma": "es",
    "desde": 2015,
    "documento": "Resolución",
-   "total": 2581,
+   "total": 2583,
    "anios": {
     "2015": 33,
     "2016": 151,
@@ -278,7 +278,7 @@
     "2023": 225,
     "2024": 209,
     "2025": 298,
-    "2026": 300
+    "2026": 302
    },
    "fichero": "data/canarias.json"
   }
