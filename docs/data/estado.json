@@ -4,119 +4,149 @@
   "anios": {
    "2026": {
     "registros": 616
+   },
+   "2027": {
+    "registros": 0
    }
   },
   "error": null,
   "total": 6067,
-  "segundos": 47.7,
-  "fecha": "2026-12-31T02:31:13+00:00"
+  "segundos": 56.1,
+  "fecha": "2027-01-01T02:31:06+00:00"
  },
  "cyl": {
   "ok": true,
   "anios": {
    "2026": {
     "registros": 249
+   },
+   "2027": {
+    "registros": 0
    }
   },
   "error": null,
   "total": 2267,
-  "segundos": 18.9,
-  "fecha": "2026-12-31T02:31:32+00:00"
+  "segundos": 18.1,
+  "fecha": "2027-01-01T02:31:25+00:00"
  },
  "andalucia": {
   "ok": true,
   "anios": {
    "2026": {
     "registros": 755
+   },
+   "2027": {
+    "registros": 0
    }
   },
   "error": null,
   "total": 6973,
-  "segundos": 35.3,
-  "fecha": "2026-12-31T02:32:07+00:00"
+  "segundos": 38.2,
+  "fecha": "2027-01-01T02:32:03+00:00"
  },
  "galicia": {
   "ok": true,
   "anios": {
    "2026": {
     "registros": 225
+   },
+   "2027": {
+    "registros": 0
    }
   },
   "error": null,
   "total": 2032,
-  "segundos": 1.0,
-  "fecha": "2026-12-31T02:32:08+00:00"
+  "segundos": 2.3,
+  "fecha": "2027-01-01T02:32:05+00:00"
  },
  "navarra": {
   "ok": true,
   "anios": {
    "2026": {
-    "registros": 125
+    "registros": 126
+   },
+   "2027": {
+    "registros": 0
    }
   },
   "error": null,
-  "total": 1130,
-  "segundos": 4.6,
-  "fecha": "2026-12-31T02:32:13+00:00"
+  "total": 1131,
+  "segundos": 5.4,
+  "fecha": "2027-01-01T02:32:11+00:00"
  },
  "cataluna": {
   "ok": true,
   "anios": {
    "2026": {
     "registros": 565
+   },
+   "2027": {
+    "registros": 0
    }
   },
   "error": null,
   "total": 3952,
-  "segundos": 111.6,
-  "fecha": "2026-12-31T02:34:04+00:00"
+  "segundos": 103.8,
+  "fecha": "2027-01-01T02:33:54+00:00"
  },
  "aragon": {
   "ok": true,
   "anios": {
    "2026": {
     "registros": 245
+   },
+   "2027": {
+    "registros": 0
    }
   },
   "error": null,
   "total": 2012,
-  "segundos": 4.9,
-  "fecha": "2026-12-31T02:34:09+00:00"
+  "segundos": 14.0,
+  "fecha": "2027-01-01T02:34:08+00:00"
  },
  "oarc": {
   "ok": true,
   "anios": {
    "2026": {
     "registros": 209
+   },
+   "2027": {
+    "registros": 0
    }
   },
   "error": null,
   "total": 2714,
-  "segundos": 2.2,
-  "fecha": "2026-12-31T02:34:12+00:00"
+  "segundos": 3.5,
+  "fecha": "2027-01-01T02:34:12+00:00"
  },
  "canarias": {
   "ok": true,
   "anios": {
    "2026": {
-    "registros": 302
+    "registros": 300
+   },
+   "2027": {
+    "registros": 0
    }
   },
   "error": null,
-  "total": 2583,
-  "segundos": 3.6,
-  "fecha": "2026-12-31T02:34:15+00:00"
+  "total": 2581,
+  "segundos": 4.1,
+  "fecha": "2027-01-01T02:34:16+00:00"
  },
  "tacrc": {
   "ok": true,
   "anios": {
    "2026": {
     "registros": 91
+   },
+   "2027": {
+    "registros": 0
    }
   },
   "error": null,
   "total": 2758,
-  "segundos": 4.1,
-  "fecha": "2026-12-31T02:30:25+00:00"
+  "segundos": 2.8,
+  "fecha": "2027-01-01T02:30:10+00:00"
  }
 }
