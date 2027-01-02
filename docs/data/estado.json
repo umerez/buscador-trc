@@ -11,8 +11,8 @@
   },
   "error": null,
   "total": 6067,
-  "segundos": 56.1,
-  "fecha": "2027-01-01T02:31:06+00:00"
+  "segundos": 56.7,
+  "fecha": "2027-01-02T02:31:06+00:00"
  },
  "cyl": {
   "ok": true,
@@ -26,8 +26,8 @@
   },
   "error": null,
   "total": 2267,
-  "segundos": 18.1,
-  "fecha": "2027-01-01T02:31:25+00:00"
+  "segundos": 20.9,
+  "fecha": "2027-01-02T02:31:27+00:00"
  },
  "andalucia": {
   "ok": true,
@@ -41,8 +41,8 @@
   },
   "error": null,
   "total": 6973,
-  "segundos": 38.2,
-  "fecha": "2027-01-01T02:32:03+00:00"
+  "segundos": 38.0,
+  "fecha": "2027-01-02T02:32:05+00:00"
  },
  "galicia": {
   "ok": true,
@@ -56,8 +56,8 @@
   },
   "error": null,
   "total": 2032,
-  "segundos": 2.3,
-  "fecha": "2027-01-01T02:32:05+00:00"
+  "segundos": 2.4,
+  "fecha": "2027-01-02T02:32:08+00:00"
  },
  "navarra": {
   "ok": true,
@@ -71,8 +71,8 @@
   },
   "error": null,
   "total": 1131,
-  "segundos": 5.4,
-  "fecha": "2027-01-01T02:32:11+00:00"
+  "segundos": 6.1,
+  "fecha": "2027-01-02T02:32:14+00:00"
  },
  "cataluna": {
   "ok": true,
@@ -86,8 +86,8 @@
   },
   "error": null,
   "total": 3952,
-  "segundos": 103.8,
-  "fecha": "2027-01-01T02:33:54+00:00"
+  "segundos": 104.1,
+  "fecha": "2027-01-02T02:33:58+00:00"
  },
  "aragon": {
   "ok": true,
@@ -102,7 +102,7 @@
   "error": null,
   "total": 2012,
   "segundos": 14.0,
-  "fecha": "2027-01-01T02:34:08+00:00"
+  "fecha": "2027-01-02T02:34:12+00:00"
  },
  "oarc": {
   "ok": true,
@@ -116,23 +116,23 @@
   },
   "error": null,
   "total": 2714,
-  "segundos": 3.5,
-  "fecha": "2027-01-01T02:34:12+00:00"
+  "segundos": 3.2,
+  "fecha": "2027-01-02T02:34:15+00:00"
  },
  "canarias": {
   "ok": true,
   "anios": {
    "2026": {
-    "registros": 300
+    "registros": 302
    },
    "2027": {
     "registros": 0
    }
   },
   "error": null,
-  "total": 2581,
-  "segundos": 4.1,
-  "fecha": "2027-01-01T02:34:16+00:00"
+  "total": 2583,
+  "segundos": 3.2,
+  "fecha": "2027-01-02T02:34:18+00:00"
  },
  "tacrc": {
   "ok": true,
@@ -146,7 +146,7 @@
   },
   "error": null,
   "total": 2758,
-  "segundos": 2.8,
-  "fecha": "2027-01-01T02:30:10+00:00"
+  "segundos": 3.1,
+  "fecha": "2027-01-02T02:30:10+00:00"
  }
 }
